@@ -1,7 +1,8 @@
 
 import 'reflect-metadata'
-import { ValidationPipe } from '@nestjs/common'
+import { ValidationPipe, type INestApplication } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import cookieParser from 'cookie-parser'
 import { json } from 'express'
 import helmet from 'helmet'
@@ -9,9 +10,8 @@ import { AppModule } from './app.module'
 import { ambiente } from './config/ambiente'
 import { FiltroHttp } from './http/erros'
 
-export async function criarAplicacao() {
+export function configurarAplicacao(app: INestApplication) {
   const config = ambiente()
-  const app = await NestFactory.create(AppModule, { bodyParser: false, logger: false })
   app.use(helmet())
   app.use(json({ limit: '256kb' }))
   app.use(cookieParser())
@@ -28,6 +28,22 @@ export async function criarAplicacao() {
     validationError: { target: false, value: false },
   }))
   app.useGlobalFilters(new FiltroHttp())
+  if (!config.producao) {
+    const documento = SwaggerModule.createDocument(app, new DocumentBuilder()
+      .setTitle('TreinaAí API')
+      .setDescription('API REST do MVP TreinaAí. O schema GraphQL está disponível em /graphql.')
+      .setVersion('1.0.0')
+      .addBearerAuth()
+      .addApiKey({ type: 'apiKey', in: 'cookie', name: 'treinaai_refresh' }, 'refreshCookie')
+      .build())
+    SwaggerModule.setup('docs', app, documento, { jsonDocumentUrl: 'docs/openapi.json' })
+  }
+  return app
+}
+
+export async function criarAplicacao() {
+  const app = await NestFactory.create(AppModule, { bodyParser: false, logger: false })
+  configurarAplicacao(app)
   return app
 }
 

@@ -122,7 +122,11 @@ async function testar() {
     for (const arquivo of ['scripts/migrar.cjs', 'scripts/migrar.cjs', 'scripts/seed.cjs', 'scripts/seed.cjs']) {
       executar(process.execPath, [arquivo], opcoes)
     }
-    executar(process.execPath, ['--test', 'test/api.integration.cjs'], opcoes)
+    executar(process.execPath, [
+      '--test',
+      'test/api.integration.cjs',
+      'test/ia.integration.cjs',
+    ], opcoes)
     if (brokerTeste) {
       executar(process.execPath, ['--test', 'test/rabbit.integration.cjs'], opcoes)
     }

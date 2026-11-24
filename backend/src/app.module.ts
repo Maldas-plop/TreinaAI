@@ -15,6 +15,7 @@ import { LimiteApi } from './http/limite-api'
 import { AuthModule } from './modules/auth/auth.module'
 import { CatalogoModule } from './modules/catalogo/catalogo.module'
 import { ImportacaoModule } from './modules/importacao/importacao.module'
+import { IaModule } from './modules/ia/ia.controller'
 import { MensageriaModule } from './modules/mensageria/mensageria.module'
 import { MetricasModule } from './modules/metricas/metricas.service'
 import { PerfilModule } from './modules/perfil/perfil.module'
@@ -31,6 +32,7 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module'
     SessoesModule,
     MetricasModule,
     ImportacaoModule,
+    IaModule,
     MensageriaModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 240 }]),
     GraphQLModule.forRootAsync<ApolloDriverConfig>({

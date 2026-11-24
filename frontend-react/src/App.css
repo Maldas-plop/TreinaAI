@@ -73,3 +73,75 @@
 .treina-react .treina-choice input {
   accent-color: var(--treina-color-primary);
 }
+
+.treina-react .treino-ia-card {
+  gap: var(--treina-space-3);
+  margin-block: var(--treina-space-6);
+}
+
+.treina-react .treino-ia-cabecalho {
+  color: var(--treina-color-primary);
+}
+
+.treina-react .treino-ia-form,
+.treina-react .treino-ia-perguntas {
+  display: grid;
+  gap: var(--treina-space-3);
+}
+
+.treina-react .treino-ia-perguntas {
+  margin: 0;
+  padding: var(--treina-space-4);
+  border: var(--treina-border-width) solid var(--treina-color-border);
+  border-radius: var(--treina-radius-md);
+}
+
+.treina-react .treino-ia-perguntas legend {
+  padding-inline: var(--treina-space-2);
+  font-weight: 700;
+}
+
+.treina-react .treino-ia-alerta {
+  display: flex;
+  align-items: start;
+  gap: var(--treina-space-3);
+  padding: var(--treina-space-4);
+  border: var(--treina-border-width) solid var(--treina-color-error);
+  border-radius: var(--treina-radius-md);
+  color: var(--treina-color-error);
+}
+
+.treina-react .treino-ia-alerta p {
+  margin: 0;
+}
+
+.treina-react .treino-ia-acoes {
+  flex-wrap: wrap;
+}
+
+.treina-react .treino-fontes {
+  font-size: 0.9rem;
+}
+
+.treina-react .treino-fontes summary {
+  min-height: var(--treina-control-min-height);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.treina-react .treino-fontes li + li {
+  margin-top: var(--treina-space-3);
+}
+
+.treina-react .treino-orientacao {
+  margin: 0;
+}
+
+.treina-react .treino-orientacoes {
+  padding-inline-start: var(--treina-space-6);
+}
+
+.treina-react .treina-success {
+  color: var(--treina-color-primary);
+}

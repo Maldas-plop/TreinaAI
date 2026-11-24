@@ -18,6 +18,16 @@ function SessaoEmCurso({
         <span className="treina-kicker">Sessão em andamento</span>
         <h1 className="treina-title">{treino.nome}</h1>
         <p className="treina-muted">{treino.descricao}</p>
+        {treino.aquecimento && (
+          <p className="treina-card treino-orientacao">
+            <strong>Aquecimento:</strong> {treino.aquecimento}
+          </p>
+        )}
+        {treino.seguranca?.length > 0 && (
+          <ul className="treino-orientacoes treina-muted" aria-label="Orientações de segurança">
+            {treino.seguranca.map((orientacao) => <li key={orientacao}>{orientacao}</li>)}
+          </ul>
+        )}
         <p className="treina-row treina-muted">
           <Clock size={18} aria-hidden="true" />
           <span>Início em <time dateTime={sessao.inicio}>{formatarDataCompleta(new Date(sessao.inicio))}</time></span>

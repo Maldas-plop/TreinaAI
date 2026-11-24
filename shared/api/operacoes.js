@@ -1,5 +1,9 @@
 
-const treino = 'id versaoId nome categoria descricao nivel estimativaMinutos exercicios { posicao nome series repeticoes descanso }'
+const fonte = 'id titulo autores ano doi pmid url tipo resumo artigoIntegralDisponivel'
+const treino = 'id versaoId nome categoria descricao nivel estimativaMinutos personalizado '
+  + 'diaSemana foco '
+  + 'fontes { ' + fonte + ' } aquecimento seguranca fundamentacao '
+  + 'exercicios { posicao nome series repeticoes descanso instrucoes equipamentos }'
 const sessao = 'id clienteSessaoId treinoId versaoTreinoId nome estado inicio termino duracaoSegundos exerciciosConcluidos totalExercicios posicoesConcluidas revisao'
 const resumo = 'sessoes exercicios duracaoConhecidaSegundos sessoesComDuracao sessoesSemDuracao'
 

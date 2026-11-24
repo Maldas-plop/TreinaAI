@@ -1,7 +1,11 @@
 
 import TreinoCard from './TreinoCard.jsx'
+import GerarPlanoCard from './GerarPlanoCard.jsx'
 
-function ListaTreinos({ treinos, treinoAtivo, erro, onIniciar, onDescartar, ocupado }) {
+function ListaTreinos({
+  treinos, treinoAtivo, erro, onIniciar, onDescartar, ocupado,
+  estadoIa, triagem, gerandoPlano, erroIa, sucessoIa, onResponderTriagem, onGerarPlano,
+}) {
   return (
     <div className="treina-page treino-catalogo">
       <header className="treina-stack">
@@ -26,6 +30,15 @@ function ListaTreinos({ treinos, treinoAtivo, erro, onIniciar, onDescartar, ocup
       )}
 
       {erro && <p className="treina-error" role="alert">{erro}</p>}
+      <GerarPlanoCard
+        estadoIa={estadoIa}
+        triagem={triagem}
+        gerando={gerandoPlano}
+        erro={erroIa}
+        sucesso={sucessoIa}
+        onResponderTriagem={onResponderTriagem}
+        onGerarPlano={onGerarPlano}
+      />
       <div className="treina-grid">
         {treinos.map((treino) => (
           <TreinoCard

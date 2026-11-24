@@ -35,6 +35,13 @@ type Treino {
   descricao: String!
   nivel: String!
   estimativaMinutos: Int!
+  personalizado: Boolean!
+  diaSemana: Int
+  foco: String
+  fontes: [FonteCientifica!]!
+  aquecimento: String
+  seguranca: [String!]!
+  fundamentacao: String
   exercicios: [Exercicio!]!
 }
 
@@ -44,6 +51,21 @@ type Exercicio {
   series: Int!
   repeticoes: String!
   descanso: String!
+  instrucoes: String!
+  equipamentos: [String!]!
+}
+
+type FonteCientifica {
+  id: ID!
+  titulo: String!
+  autores: String
+  ano: String
+  doi: String
+  pmid: String
+  url: String!
+  tipo: String!
+  resumo: String
+  artigoIntegralDisponivel: Boolean!
 }
 
 type Sessao {

@@ -335,5 +335,10 @@ export function criarCliente(baseUrl, conectar) {
     }))(),
     previaImportacao: (dados) => rest('importacoes/locais/previa', { metodo: 'POST', dados }),
     importar: mutacao((dados) => rest('importacoes/locais', { metodo: 'POST', dados })),
+    estadoIa: () => rest('ia/status'),
+    triagemIa: () => rest('ia/triagem'),
+    salvarTriagemIa: mutacao((dados) => rest('ia/triagem', { metodo: 'POST', dados })),
+    gerarPlano: mutacao((dados) => rest('ia/treinos', { metodo: 'POST', dados })),
+    planosPersonalizados: () => rest('ia/treinos'),
   }
 }

@@ -1,0 +1,55 @@
+name: CI TreinaAí
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Instalar ferramentas PostgreSQL para cluster de teste isolado
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql
+          echo "PG_BIN=$(pg_config --bindir)" >> "$GITHUB_ENV"
+      - name: Build e testes unitários
+        working-directory: backend
+        run: npm ci && npm test
+      - name: Integração em cluster efêmero isolado
+        working-directory: backend
+        run: npm run test:db
+      - name: Integração visual com Chrome
+        working-directory: backend
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npm run test:browser
+
+  frontends:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [shell, frontend-react, frontend-vue]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+      - name: Instalar dependências
+        working-directory: ${{ matrix.project }}
+        run: npm ci
+      - name: Lint dos projetos com script disponível
+        if: matrix.project != 'frontend-vue'
+        working-directory: ${{ matrix.project }}
+        run: npm run lint
+      - name: Build
+        working-directory: ${{ matrix.project }}
+        run: npm run build

@@ -19,16 +19,20 @@ export class TreinoResolver {
   ) {}
 
   @Query()
-  treinos() {
-    return this.catalogo.listar()
+  treinos(@UsuarioAtual() usuario: string) {
+    return this.catalogo.listar(usuario)
   }
 
   @Query()
-  async treino(@Args('id') id: string, @Args('versaoId') versao?: string) {
+  async treino(
+    @UsuarioAtual() usuario: string,
+    @Args('id') id: string,
+    @Args('versaoId') versao?: string,
+  ) {
     if (!/^[1-9]\d{0,8}$/.test(id) || (versao && !/^[1-9]\d{0,8}:[1-9]\d{0,8}$/.test(versao))) {
       throw new BadRequestException('Treino ou versão inválida.')
     }
-    const [treino] = await this.catalogo.listar(Number(id), versao)
+    const [treino] = await this.catalogo.listar(usuario, Number(id), versao)
     return treino ?? null
   }
 

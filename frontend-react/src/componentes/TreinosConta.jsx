@@ -13,6 +13,11 @@ function TreinosConta({ api }) {
   const [erro, setErro] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [recarga, setRecarga] = useState(0)
+  const [estadoIa, setEstadoIa] = useState(null)
+  const [triagem, setTriagem] = useState(null)
+  const [erroIa, setErroIa] = useState('')
+  const [sucessoIa, setSucessoIa] = useState('')
+  const [gerandoPlano, setGerandoPlano] = useState(false)
   const ocupado = useRef(false)
   const idInicio = useRef(null)
 
@@ -32,8 +37,51 @@ function TreinosConta({ api }) {
     }
 
     void carregar()
+
+    api.estadoIa()
+      .then((resultado) => {
+        if (ativo) setEstadoIa(resultado.dados)
+      })
+      .catch((falha) => {
+        if (ativo) setErroIa(falha.message)
+      })
+
+    api.triagemIa()
+      .then((resultado) => {
+        if (ativo) setTriagem(resultado)
+      })
+      .catch((falha) => {
+        if (ativo) setErroIa(falha.message)
+      })
     return () => { ativo = false }
   }, [api, estado.revisao, recarga])
+
+  async function responderTriagem(respostas) {
+    setErroIa('')
+    setSucessoIa('')
+    try {
+      const resultado = await api.salvarTriagemIa(respostas)
+      setTriagem(resultado)
+      setSucessoIa(resultado.dados.mensagem)
+    } catch (falha) {
+      setErroIa(falha.message)
+    }
+  }
+
+  async function gerarPlano(pedido) {
+    setGerandoPlano(true)
+    setErroIa('')
+    setSucessoIa('')
+    try {
+      const resultado = await api.gerarPlano(pedido)
+      setSucessoIa('Plano “' + resultado.dados.nome + '” salvo no seu catálogo de treinos.')
+      setRecarga((valor) => valor + 1)
+    } catch (falha) {
+      setErroIa(falha.message)
+    } finally {
+      setGerandoPlano(false)
+    }
+  }
 
   async function executar(operacao) {
     if (ocupado.current) return
@@ -117,7 +165,10 @@ function TreinosConta({ api }) {
   if (!dados.sessao || !dados.treinoAtivo || catalogo) {
     return (
       <ListaTreinos treinos={dados.treinos} treinoAtivo={dados.treinoAtivo}
-        erro={erro} onIniciar={iniciar} onDescartar={descartar} ocupado={salvando} />
+        erro={erro} onIniciar={iniciar} onDescartar={descartar} ocupado={salvando}
+        estadoIa={estadoIa} triagem={triagem} gerandoPlano={gerandoPlano}
+        erroIa={erroIa} sucessoIa={sucessoIa}
+        onResponderTriagem={responderTriagem} onGerarPlano={gerarPlano} />
     )
   }
 

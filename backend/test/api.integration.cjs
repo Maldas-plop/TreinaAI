@@ -1,6 +1,7 @@
 
 const assert = require('node:assert/strict')
 const { once } = require('node:events')
+const { performance } = require('node:perf_hooks')
 const { randomUUID } = require('node:crypto')
 const { test } = require('node:test')
 const { io } = require('socket.io-client')
@@ -150,6 +151,43 @@ test('API, PostgreSQL e WebSocket com contas isoladas', async (t) => {
   const progresso = await gql(ativa, '{ progressoSemanal(fuso: "Pacific/Auckland") { meta dias { data } resumo { sessoesSemDuracao } } }')
   assert.equal(progresso.data?.progressoSemanal.meta, 3, JSON.stringify(progresso.errors))
   assert.equal(progresso.data.progressoSemanal.dias.length, 7)
+
+  async function medir(nome, operacao) {
+    for (let indice = 0; indice < 3; indice += 1) {
+      await operacao()
+    }
+
+    const amostras = []
+    for (let indice = 0; indice < 20; indice += 1) {
+      const inicio = performance.now()
+      await operacao()
+      amostras.push(performance.now() - inicio)
+    }
+
+    amostras.sort((a, b) => a - b)
+    return {
+      operacao: nome,
+      amostras: amostras.length,
+      medianaMs: Number(amostras[Math.floor(amostras.length * 0.5)].toFixed(2)),
+      p95Ms: Number(amostras[Math.ceil(amostras.length * 0.95) - 1].toFixed(2)),
+    }
+  }
+
+  const desempenho = await Promise.all([
+    medir('REST status', async () => {
+      const resposta = await solicitar('/api/status')
+      assert.equal(resposta.status, 200)
+    }),
+    medir('GraphQL catálogo autenticado', async () => {
+      const resposta = await gql(ativa, '{ treinos { id nome } }')
+      assert.ok(resposta.data?.treinos)
+    }),
+    medir('GraphQL progresso semanal autenticado', async () => {
+      const resposta = await gql(ativa, '{ progressoSemanal(fuso: "America/Sao_Paulo") { meta percentual } }')
+      assert.ok(resposta.data?.progressoSemanal)
+    }),
+  ])
+  t.diagnostic('Desempenho exploratório em loopback, cluster PostgreSQL efêmero, 3 aquecimentos + 20 chamadas sequenciais: ' + JSON.stringify(desempenho))
 
   const socket = io(base, { path: '/realtime', transports: ['websocket'], auth: { token: ativa.token }, extraHeaders: { Origin: origem }, autoConnect: false })
   t.after(() => socket.disconnect())

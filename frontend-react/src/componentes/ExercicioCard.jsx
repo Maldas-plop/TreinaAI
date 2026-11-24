@@ -15,6 +15,7 @@ function ExercicioCard({ exercicio, index, concluido, desabilitado, onAlternar }
         <div><dt>Por série</dt><dd>{repeticoes}</dd></div>
         <div><dt>Descanso</dt><dd>{exercicio.descanso}</dd></div>
       </dl>
+      {exercicio.instrucoes && <p className="treina-muted">{exercicio.instrucoes}</p>}
       <button
         className="treina-button treina-button--secondary exercicio-concluir"
         type="button"

@@ -34,6 +34,15 @@ function url(nome: string, protocolos: string[], opcional = false): string | und
   throw new Error('URL inválida em ' + nome)
 }
 
+function inteiro(nome: string, padrao: number, minimo: number, maximo: number) {
+  const texto = process.env[nome]
+  const valor = texto === undefined || texto === '' ? padrao : Number(texto)
+  if (!Number.isSafeInteger(valor) || valor < minimo || valor > maximo) {
+    throw new Error(nome + ' fora do intervalo permitido.')
+  }
+  return valor
+}
+
 export function carregarAmbiente() {
   const producao = process.env.NODE_ENV === 'production'
   const porta = Number(process.env.PORT ?? '3000')
@@ -71,6 +80,23 @@ export function carregarAmbiente() {
     throw new Error('DATABASE_URL deve apontar para uma base exclusiva do TreinaAí.')
   }
 
+  const llmProvider = process.env.LLM_PROVIDER || 'gemini'
+  if (llmProvider !== 'gemini') {
+    throw new Error('LLM_PROVIDER deve ser gemini.')
+  }
+
+  const geminiApiUrl = url('GEMINI_API_URL', ['https:'], true)
+  const geminiModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+  if (!/^[a-zA-Z0-9.-]{1,100}$/.test(geminiModel)) {
+    throw new Error('GEMINI_MODEL inválido.')
+  }
+
+  const europePmcApiUrl = process.env.EUROPE_PMC_API_URL
+    || 'https://www.ebi.ac.uk/europepmc/webservices/rest'
+  if (new URL(europePmcApiUrl).origin !== 'https://www.ebi.ac.uk') {
+    throw new Error('EUROPE_PMC_API_URL deve usar o host oficial do Europe PMC.')
+  }
+
   return {
     producao,
     porta,
@@ -80,6 +106,14 @@ export function carregarAmbiente() {
     amqpUrl: url('AMQP_URL', ['amqp:', 'amqps:'], true),
     jwtSecret,
     profileKey,
+    llmProvider,
+    geminiApiKey: process.env.GEMINI_API_KEY?.trim() || undefined,
+    geminiModel,
+    geminiApiUrl,
+    geminiTimeoutMs: inteiro('GEMINI_TIMEOUT_MS', 30_000, 1_000, 120_000),
+    geminiMaxOutputTokens: inteiro('GEMINI_MAX_OUTPUT_TOKENS', 4_096, 256, 8_192),
+    geracoesIaPorHora: inteiro('IA_GERACOES_POR_HORA', 3, 1, 20),
+    europePmcApiUrl,
   }
 }
 

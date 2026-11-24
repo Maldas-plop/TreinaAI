@@ -43,7 +43,8 @@ export class SessoesService {
         SELECT $1, $2, v.id, t.nome, 'ATIVA', 'API', clock_timestamp(),
           (SELECT count(*) FROM treino_exercicios WHERE versao_id = v.id)
         FROM treinos t JOIN treino_versoes v ON v.treino_id = t.id
-        WHERE t.id = $3 ORDER BY v.numero DESC LIMIT 1
+        WHERE t.id = $3 AND (t.usuario_id IS NULL OR t.usuario_id = $1)
+        ORDER BY v.numero DESC LIMIT 1
         RETURNING id
       `, [usuario, dados.clienteSessaoId, dados.treinoId])
 

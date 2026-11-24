@@ -1,23 +1,28 @@
-
 # TreinaAí
 
-Aplicação de treinamento com uma Shell React em `5173`, Treinos e Perfil em React em `5174` e Progresso e Relatórios em Vue em `5175`. O Module Federation preserva as entradas independentes. A API NestJS em `3000` é um monólito modular sobre Express. PostgreSQL guarda os dados da conta e o catálogo. RabbitMQ entrega notificações da outbox ao gateway Socket.IO.
+MVP gratuito de atividade física geral com cinco páginas, modo local e autenticado, histórico, métricas, microfrontends e integrações externas opcionais. A geração personalizada usa triagem determinística e, quando configurada, Gemini com contexto recuperado do Europe PMC. O aplicativo não diagnostica, prescreve tratamento nem substitui profissionais qualificados.
 
-A Shell oferece modo local e modo autenticado. O modo local mantém os dados apenas no navegador. Uma conta autenticada consulta somente os dados da conta. A importação exige confirmação, identifica registros sem duração e preserva os dados de origem. A aplicação usa o Design System compartilhado em todos os modos.
+## Arquitetura entregue
 
-## Pré-requisitos
+- Shell React/Vite em `5173`; navegação, autenticação e composição.
+- Microfrontend React/Vite em `5174`; Treinos e Perfil.
+- Microfrontend Vue 3/Vite em `5175`; Progresso e Relatórios.
+- Module Federation mantém composição e execução independente.
+- NestJS 12/Express 5 em `3000`, organizado como monólito modular. A proposta de serviços independentes foi reduzida nesta implantação a um processo único com módulos internos.
+- PostgreSQL é fonte persistente. REST atende autenticação, usuário, perfil, IA e importação; GraphQL atende catálogo, sessões, histórico e métricas; Socket.IO envia eventos; RabbitMQ recebe outbox quando disponível.
+- `shared/design-system/`, `shared/api/` e `shared/training/` concentram estilos, cliente e contratos locais compartilhados.
 
-- Node.js 26 LTS ou Node.js 24 LTS a partir de 24.12 e npm.
-- PostgreSQL 18 para execução nativa, ou um ambiente Docker com Compose.
-- RabbitMQ para notificações entre dispositivos. O banco e a API continuam utilizáveis quando o broker está indisponível.
-- Chrome ou Chromium para os testes de navegador. Use `CHROME_PATH` se o executável estiver fora do caminho padrão.
-- pgvector é opcional. As funções atuais não dependem dele.
+## Pré-requisitos e instalação
 
-Instale as dependências com `npm ci` em `backend`, `shell`, `frontend-react` e `frontend-vue`. As versões emparelhadas constam dos lockfiles.
+Use Node.js 26 (ou 24.12+) e npm, conforme os `engines` e lockfiles. Chrome/Chromium é necessário ao teste browser. Docker Compose é opcional; não é requisito para rodar testes do banco efêmero.
 
-## PostgreSQL nativo
+Instale as dependências dentro de `backend`, `shell`, `frontend-react` e `frontend-vue`:
 
-Use uma base e credenciais exclusivas. Um administrador pode executar os comandos abaixo em uma sessão psql já autorizada. Os comandos criam somente recursos novos. Se um nome já existir, confirme a propriedade antes de prosseguir.
+```sh
+npm ci
+```
+
+Configure `backend/.env` copiando `backend/.env.example`; mantenha secrets somente nesse arquivo ignorado. Para desenvolvimento de conta, configure PostgreSQL exclusivo primeiro. As instruções administrativas abaixo criam novos nomes e devem ser executadas pelo administrador em uma sessão autorizada. Não reutilize credenciais de outros projetos.
 
 ```sql
 CREATE ROLE treinaai_migrador LOGIN;
@@ -35,21 +40,21 @@ ALTER DEFAULT PRIVILEGES FOR ROLE treinaai_migrador IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO treinaai_app;
 ```
 
-Copie `backend/.env.example` para `backend/.env`. Use senhas próprias e escape caracteres reservados em URLs. Gere separadamente cada chave de 32 bytes em base64 com `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` e grave o resultado somente no ambiente privado. Guarde um backup protegido da chave de criptografia do perfil.
+Preencha `DATABASE_URL` e `MIGRATION_DATABASE_URL` com a base `treinaai`, usando usuários distintos. Gere `JWT_SECRET` e `PROFILE_ENCRYPTION_KEY` diferentes, ambos com 32 bytes em Base64. A chave de criptografia precisa de backup privado: sem ela as limitações cifradas não podem ser recuperadas.
 
-| Variável | Uso |
-| --- | --- |
-| `DATABASE_URL` | Conexão PostgreSQL da aplicação com o usuário treinaai_app. |
-| `MIGRATION_DATABASE_URL` | Conexão exclusiva para migrações e seed como treinaai_migrador. |
-| `JWT_SECRET` | Chave de assinatura de acesso, em base64. |
-| `PROFILE_ENCRYPTION_KEY` | Chave distinta para cifrar limitações, em base64. |
-| `CORS_ORIGINS` | Lista de origens separadas por vírgula. Em produção, use HTTPS. |
-| `AMQP_URL` | URL RabbitMQ com vhost dedicado. Opcional no modo degradado. |
-| `NODE_ENV` | Ative production atrás de HTTPS para cookies Secure. |
-| `HOST` | Endereço de escuta da API. O padrão de desenvolvimento é localhost. |
-| `VITE_API_URL` | Opcional em `shell/.env`. O padrão é http://localhost:3000. |
+## Gemini e literatura
 
-No diretório `backend`:
+O provedor é exclusivamente Google Gemini via SDK oficial `@google/genai`. O modelo padrão configurado é `gemini-3.5-flash-lite`; pode ser substituído por `GEMINI_MODEL` quando o nome estiver disponível para o projeto no Google AI Studio. Chave vazia desativa a geração e o app informa indisponibilidade; treinos demonstrativos continuam disponíveis. Não há ativação de plano pago ou cobrança automática pelo código.
+
+Adquira/configure a chave no Google AI Studio e grave somente em `backend/.env` (`GEMINI_API_KEY`). Não a coloque em variáveis `VITE_*`, frontend, coleção Postman ou Git. Variáveis adicionais: `GEMINI_API_URL` (opcional HTTPS), `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_OUTPUT_TOKENS` e `IA_GERACOES_POR_HORA`. Confira preços, quotas e política de dados da conta Google antes de usar; o plano gratuito pode ter condições de uso de dados distintas.
+
+Europe PMC é consultado em seu endpoint público oficial. A integração usa resultados `core`, guarda cache em memória por 30 minutos e timeout de 7 segundos. Metadados e abstracts recuperados são apresentados com links e identificadores reais; abstract não é artigo integral. Falha externa ou ausência de abstracts impede geração e não cria fontes sintéticas.
+
+Antes da primeira geração é exigida triagem preventiva. Respostas são cifradas e sinais positivos bloqueiam a automação. Uma caixa de consentimento autoriza envio de preferências minimizadas sem nome, e-mail, IDs, peso ou texto de restrição. Lista fechada de exercícios, validação de equipamentos, limites de volume e schema são aplicados pelo backend independentemente do modelo. Trata-se de orientação geral automatizada; não há revisão humana efetiva implementada.
+
+## Migrações e seeds
+
+Em `backend`:
 
 ```sh
 npm run db:migrate
@@ -57,13 +62,24 @@ npm run db:seed
 npm run start:dev
 ```
 
-Para executar o build, use `npm run build` seguido de `npm start`. Inicie `npm run dev` em cada um dos três diretórios de frontend e abra http://localhost:5173. Para autenticação, use nomes de host do mesmo site na aplicação e na API, com HTTPS em produção.
+Use `npm run db:vector` somente se a extensão opcional pgvector estiver autorizada e instalada na base exclusiva TreinaAí. O MVP não depende dela.
 
-Se a Shell não resolver um módulo federado após uma atualização das dependências, reinicie o Vite da Shell com `npm run dev -- --force` para refazer o cache de desenvolvimento.
+## Executar aplicações
+
+Abra quatro terminais, um por diretório:
+
+```sh
+npm run start:dev
+npm run dev
+npm run dev
+npm run dev
+```
+
+O primeiro executa no `backend`; os demais em `shell`, `frontend-react`, `frontend-vue`. Acesse `http://localhost:5173`. A raiz do projeto não tem package.json orquestrador. Entradas independentes React e Vue continuam disponíveis em `5174` e `5175`.
 
 ## Docker Compose
 
-Copie `.env.example` da raiz para `.env` e preencha credenciais exclusivas. Use senhas hexadecimais para a interpolação das URLs no Compose. O PostgreSQL e o RabbitMQ ficam na rede do Compose. A porta 5432 do host continua livre para a instalação nativa.
+Compose contém PostgreSQL 18/pgvector, RabbitMQ, API e job explícito de migração. Preencha `.env` raiz a partir de `.env.example`, com senhas novas exclusivas e segredos de 32 bytes. Nenhum Docker/WSL é instalado pelo projeto.
 
 ```sh
 docker compose config --quiet
@@ -72,28 +88,34 @@ docker compose run --rm migrar
 docker compose up -d api
 ```
 
-Na imagem PostgreSQL com pgvector, `docker compose run --rm migrar npm run db:vector` aplica separadamente a extensão. O administrador da base precisa ter permissão para criá-la. Mantenha os volumes para preservar dados entre reinicializações.
+O mapeamento não ocupa a porta nativa `5432`; o PostgreSQL do Compose fica na rede interna. Volumes nomeados persistem os dados. Não remova volumes sem backup e autorização.
 
 ## Contratos
 
-- REST público em `GET /api/status`, `GET /api/ready` e `/api/v1/auth/{cadastro,login,renovar,logout}`. As rotas de autenticação requerem Origin permitido e o cabeçalho `X-Treina-CSRF: 1`. O refresh só é entregue em cookie HttpOnly.
-- REST autenticado em `GET /api/v1/usuarios/me`, `GET/PATCH /api/v1/perfil/me` e `/api/v1/importacoes/locais`. O Perfil usa ETag e If-Match. A importação oferece prévia, confirmação idempotente e consulta de recibo.
-- GraphQL em `/graphql`, com schema em `backend/src/schema.graphql`. As consultas paginadas usam cursor. Os períodos seguem o fuso IANA fornecido pelo cliente.
-- Socket.IO em `/realtime`. Os eventos `sessao.atualizada`, `sessao.concluida`, `perfil.atualizado` e `importacao.concluida` invalidam a leitura da conta. A sala privada vem da identidade autenticada.
-- RabbitMQ usa o exchange topic `treinaai.events`, fila `treinaai.realtime` e DLQ `treinaai.dead`. A publicação espera confirmação. A outbox permanece no PostgreSQL em caso de falha.
-- O histórico distingue duração conhecida igual a zero de duração ausente. Registros legados preservam contagens sem reconstruir detalhes que o navegador nunca coletou.
+- REST/OpenAPI: `/api/status`, `/api/ready`, `/api/v1/auth/*`, `/api/v1/usuarios/me`, `/api/v1/perfil/me`, `/api/v1/importacoes/locais*`, `/api/v1/ia/*`.
+- Swagger em desenvolvimento: `http://localhost:3000/docs`; OpenAPI JSON `/docs/openapi.json`.
+- GraphQL: `http://localhost:3000/graphql`; SDL em `backend/src/schema.graphql`.
+- Socket.IO: `http://localhost:3000/realtime`; eventos `sessao.atualizada`, `sessao.concluida`, `perfil.atualizado`, `importacao.concluida`.
+- RabbitMQ usa exchange topic, outbox transacional e DLQ. PostgreSQL continua fonte de verdade; sem broker, evento permanece pendente e status informa degradação.
 
-## Testes
+Veja o inventário em `docs/relatorio-tecnico-mvp.md` e exemplos sem credenciais em `docs/postman/treinaai.postman_collection.json`.
 
-Em `backend`, `npm test` executa o build e os testes de unidade. `npm run test:db` cria um cluster PostgreSQL temporário na porta 55432, aplica migrações e seeds duas vezes e executa os testes de integração. Defina `PG_BIN` para o diretório dos binários se necessário. O teste não conecta ao PostgreSQL compartilhado. Em caso de falha, o executor mantém o diretório temporário e informa o caminho dos logs de `initdb`, `postgres`, `pg_ctl` e das ferramentas SQL. Após investigar, remova somente o diretório de diagnóstico indicado pelo próprio teste. Use `npm run test:browser` para incluir o fluxo integrado por navegador com isolamento de contas, modo local e autenticado, portabilidade de sessão entre contextos e teste das cinco rotas em larguras mobile, tablet e desktop.
+## Testes e qualidade
 
-Em `shell`, `frontend-react` e `frontend-vue`, rode `npm run build`. Os dois projetos React também oferecem `npm run lint`.
+Em `backend`, `npm test` compila e executa testes unitários. `npm run test:db` inicia cluster temporário isolado na porta `55432`, executa migrations/seeds duas vezes e testes API/DB/Socket.IO/IA; define `PG_BIN` se o binário não estiver no diretório padrão. Em falha, diagnósticos do cluster temporário são preservados e seu caminho é informado. `npm run test:browser` inclui Chrome headless, cinco rotas em três larguras, modo local e autenticado. Para RabbitMQ real, configure `TREINAAI_TEST_AMQP_URL` para vhost exclusivo `treinaai_test`; sem ela o teste não é executado/aprovado.
 
-Para incluir o teste de falha e recuperação do RabbitMQ, defina `TREINAAI_TEST_AMQP_URL` com a conexão AMQP do vhost exclusivo `treinaai_test`. Sem essa variável, o teste RabbitMQ é marcado como ignorado, não como aprovado. O teste interrompe apenas sua própria conexão por um proxy temporário.
+Em `shell` e `frontend-react`: `npm run lint`. Nos três frontends: `npm run build`. No backend: `npm run build`. Vue não tem script lint instalado. CI está em `.github/workflows/ci.yml`.
 
-## Limites desta etapa
+## Estado e limitações da entrega
 
-- A conta precisa de API disponível para salvar alterações. Uma falha de rede não troca a tela autenticada para o modo local.
-- Entradas independentes de React e Vue mantêm o comportamento local. A Shell centraliza autenticação e a conexão da conta.
-- O rate limit e o gateway são adequados ao processo único desta entrega. Réplicas exigem revisar a topologia RabbitMQ, a entrega por nó e o armazenamento do rate limit.
-- O pgvector está preparado como infraestrutura opcional. Recomendações, embeddings, integrações de literatura e IA pertencem a uma etapa posterior.
+- O banco persistente nativo requer provisionamento administrativo autorizado; testes usam cluster descartável isolado e não consultam outra base.
+- Gemini real requer chave privada do usuário; ausência da chave mantém a funcionalidade claramente indisponível. Testes usam fixtures explicitamente de teste.
+- Europe PMC requer saída de rede; falha é mostrada sem inventar citações.
+- RabbitMQ precisa de broker/vhost TreinaAí para validar entrega real; outbox degradada preserva persistência.
+- Docker/Compose, restore, benchmark de produção e escalabilidade horizontal não são alegados como testados até execução nesses ambientes.
+- Rate limit de IA é em memória e adequado a um processo; múltiplas réplicas precisam store compartilhado.
+- A conta autenticada não alterna silenciosamente para dados locais em falha de API.
+
+## Backup e recuperação
+
+Faça dump custom-format com `pg_dump` para armazenamento protegido e fora do diretório público; preserve a chave de perfil em cofre separado. Valide o dump restaurando em uma base exclusiva vazia com `pg_restore`, confira prontidão e contagens antes de retomar uso. Esta documentação não significa que um backup ou restore foi executado nesta máquina.

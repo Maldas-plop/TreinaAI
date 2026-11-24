@@ -19,7 +19,12 @@ async function migrar() {
     dir: vector ? 'migrations-vector' : 'migrations',
     migrationsTable: vector ? 'migracoes_vector' : 'migracoes_treinaai',
     direction: 'up',
-    logger: { debug() {}, info() {}, warn() {}, error() {} },
+    logger: {
+      debug() {},
+      info(mensagem) { console.log(mensagem) },
+      warn(mensagem) { console.warn(mensagem) },
+      error(mensagem) { console.error(mensagem) },
+    },
   })
 }
 
