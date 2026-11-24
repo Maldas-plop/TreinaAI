@@ -1,0 +1,73 @@
+
+name: treinaai
+
+x-api: &config-api
+  build:
+    context: ./backend
+  environment:
+    PORT: 3000
+    HOST: 0.0.0.0
+    NODE_ENV: development
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:5174,http://localhost:5175}
+    DATABASE_URL: postgres://treinaai_app:${TREINAAI_DB_PASSWORD:?Configure TREINAAI_DB_PASSWORD}@postgres/treinaai
+    AMQP_URL: amqp://treinaai:${RABBITMQ_PASSWORD:?Configure RABBITMQ_PASSWORD}@rabbitmq:5672/treinaai?heartbeat=10
+    JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET}
+    PROFILE_ENCRYPTION_KEY: ${PROFILE_ENCRYPTION_KEY:?Configure PROFILE_ENCRYPTION_KEY}
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-bookworm
+    environment:
+      POSTGRES_DB: treinaai
+      POSTGRES_USER: treinaai_migrador
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}
+      TREINAAI_DB_PASSWORD: ${TREINAAI_DB_PASSWORD:?Configure TREINAAI_DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./infra/postgres/inicializar.sql:/docker-entrypoint-initdb.d/10-treinaai.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "treinaai_migrador", "-d", "treinaai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: treinaai
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Configure RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: treinaai
+    volumes:
+      - amqpdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    <<: *config-api
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrar:
+    <<: *config-api
+    profiles: ["migracao"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://treinaai_migrador:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}@postgres/treinaai
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-c", "npm run db:migrate && npm run db:seed"]
+
+volumes:
+  pgdata:
+  amqpdata:

@@ -1,0 +1,196 @@
+
+.treina-page {
+  display: grid;
+  min-width: 0;
+  gap: var(--treina-space-6);
+}
+
+.treina-page :where(h1, h2, h3, p) {
+  margin: 0;
+  letter-spacing: normal;
+}
+
+.treina-page .treina-title {
+  margin: 0;
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.treina-page .treina-card-title {
+  margin: 0;
+  font-size: clamp(1.125rem, 2.5vw, 1.375rem);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.treina-stack,
+.treina-card {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: var(--treina-space-3);
+}
+
+.treina-card {
+  padding: clamp(var(--treina-space-4), 3vw, var(--treina-space-6));
+  border: var(--treina-border-width) solid var(--treina-color-border);
+  border-radius: var(--treina-radius-lg);
+  background: var(--treina-color-surface);
+}
+
+.treina-card--destaque {
+  background: linear-gradient(130deg, var(--treina-color-selected), var(--treina-color-surface));
+}
+
+.treina-grid {
+  display: grid;
+  gap: var(--treina-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.treina-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--treina-space-3);
+}
+
+.treina-row--between {
+  justify-content: space-between;
+}
+
+.treina-muted,
+.treina-empty {
+  color: var(--treina-color-text-muted);
+}
+
+.treina-kicker {
+  color: var(--treina-color-primary);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.treina-value {
+  font-size: clamp(1.375rem, 3vw, 1.875rem);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.treina-button {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--treina-control-min-height);
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: var(--treina-space-2);
+  padding: var(--treina-space-2) var(--treina-space-4);
+  border: var(--treina-border-width) solid transparent;
+  border-radius: var(--treina-radius-md);
+  background: var(--treina-color-primary);
+  color: var(--treina-color-on-primary);
+  font-size: 0.875rem;
+  font-weight: 750;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.treina-button:hover:not(:disabled) {
+  background: var(--treina-color-primary-hover);
+}
+
+.treina-button:active:not(:disabled) {
+  background: var(--treina-color-primary-pressed);
+}
+
+.treina-button--secondary {
+  border-color: var(--treina-color-border);
+  background: var(--treina-color-surface-raised);
+  color: var(--treina-color-text);
+}
+
+.treina-button--secondary:hover:not(:disabled),
+.treina-button--secondary:active:not(:disabled),
+.treina-button--secondary[aria-pressed='true'] {
+  border-color: var(--treina-color-primary);
+  background: var(--treina-color-selected);
+  color: var(--treina-color-primary);
+}
+
+.treina-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.treina-button svg {
+  flex-shrink: 0;
+}
+
+.treina-field {
+  display: grid;
+  min-width: 0;
+  gap: var(--treina-space-2);
+  font-size: 0.875rem;
+}
+
+.treina-field :where(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--treina-control-min-height);
+  box-sizing: border-box;
+  padding: var(--treina-space-2) var(--treina-space-3);
+  border: var(--treina-border-width) solid var(--treina-color-border);
+  border-radius: var(--treina-radius-sm);
+  background: var(--treina-color-background);
+  color: var(--treina-color-text);
+}
+
+.treina-field [aria-invalid='true'] {
+  border-color: var(--treina-color-error);
+}
+
+.treina-button:focus-visible,
+.treina-field :focus-visible,
+.treina-choice :focus-visible {
+  outline: var(--treina-focus-width) solid var(--treina-color-focus);
+  outline-offset: var(--treina-focus-offset);
+}
+
+.treina-error {
+  color: var(--treina-color-error);
+}
+
+.treina-progress {
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: var(--treina-radius-md);
+  background: var(--treina-color-surface-raised);
+  accent-color: var(--treina-color-primary);
+}
+
+.treina-progress::-webkit-progress-bar {
+  background: var(--treina-color-surface-raised);
+}
+
+.treina-progress::-webkit-progress-value {
+  border-radius: inherit;
+  background: var(--treina-color-primary);
+}
+
+.treina-progress::-moz-progress-bar {
+  border-radius: inherit;
+  background: var(--treina-color-primary);
+}

@@ -1,0 +1,116 @@
+
+type Query {
+  treinos: [Treino!]!
+  treino(id: ID!, versaoId: ID): Treino
+  sessaoAtiva: Sessao
+  historico(periodo: PeriodoRelatorio!, fuso: String!, first: Int = 20, after: String): HistoricoConnection!
+  progressoSemanal(fuso: String!): ProgressoSemanal!
+  relatorio(periodo: PeriodoRelatorio!, fuso: String!): ResumoSessoes!
+}
+
+type Mutation {
+  iniciarSessao(input: IniciarSessaoInput!): Sessao!
+  atualizarExercicios(input: AtualizarExerciciosInput!): Sessao!
+  concluirSessao(input: ConcluirSessaoInput!): Sessao!
+  descartarSessao(input: DescartarSessaoInput!): Sessao!
+}
+
+enum PeriodoRelatorio {
+  ULTIMOS_7_DIAS
+  ULTIMOS_30_DIAS
+  COMPLETO
+}
+
+enum EstadoSessao {
+  ATIVA
+  CONCLUIDA
+  DESCARTADA
+}
+
+type Treino {
+  id: ID!
+  versaoId: ID!
+  nome: String!
+  categoria: String!
+  descricao: String!
+  nivel: String!
+  estimativaMinutos: Int!
+  exercicios: [Exercicio!]!
+}
+
+type Exercicio {
+  posicao: Int!
+  nome: String!
+  series: Int!
+  repeticoes: String!
+  descanso: String!
+}
+
+type Sessao {
+  id: ID!
+  clienteSessaoId: ID!
+  treinoId: ID
+  versaoTreinoId: ID
+  nome: String!
+  estado: EstadoSessao!
+  inicio: String
+  termino: String
+  duracaoSegundos: Float
+  exerciciosConcluidos: Int!
+  totalExercicios: Int!
+  posicoesConcluidas: [Int!]!
+  revisao: Int!
+}
+
+input IniciarSessaoInput {
+  treinoId: Int!
+  clienteSessaoId: ID!
+}
+
+input AtualizarExerciciosInput {
+  sessaoId: ID!
+  revisao: Int!
+  posicoes: [Int!]!
+}
+
+input ConcluirSessaoInput {
+  sessaoId: ID!
+  revisao: Int!
+}
+
+input DescartarSessaoInput {
+  sessaoId: ID!
+  revisao: Int!
+}
+
+type HistoricoConnection {
+  itens: [Sessao!]!
+  temProximaPagina: Boolean!
+  cursor: String
+}
+
+type ResumoSessoes {
+  sessoes: Int!
+  exercicios: Int!
+  duracaoConhecidaSegundos: Float!
+  sessoesComDuracao: Int!
+  sessoesSemDuracao: Int!
+}
+
+type AtividadeDia {
+  data: String!
+  sessoes: Int!
+  exercicios: Int!
+  duracaoConhecidaSegundos: Float!
+  sessoesComDuracao: Int!
+  sessoesSemDuracao: Int!
+}
+
+type ProgressoSemanal {
+  inicio: String!
+  fim: String!
+  dias: [AtividadeDia!]!
+  meta: Int!
+  percentual: Int!
+  resumo: ResumoSessoes!
+}

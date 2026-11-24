@@ -1,0 +1,75 @@
+
+.treina-react {
+  text-align: start;
+}
+
+.treina-react .treino-icone,
+.treina-react .progresso-sessao strong {
+  color: var(--treina-color-primary);
+}
+
+.treina-react .treino-card {
+  align-content: stretch;
+}
+
+.treina-react .treino-card > button {
+  align-self: end;
+}
+
+.treina-react .treino-detalhes,
+.treina-react .exercicio-detalhes {
+  font-size: 0.875rem;
+}
+
+.treina-react .treino-detalhes span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--treina-space-1);
+}
+
+.treina-react .exercicio-card[data-concluido='true'] {
+  border-color: var(--treina-color-primary);
+  background: var(--treina-color-selected);
+}
+
+.treina-react .exercicio-detalhes {
+  margin: 0;
+  gap: var(--treina-space-6);
+}
+
+.treina-react .exercicio-detalhes dt {
+  color: var(--treina-color-text-muted);
+}
+
+.treina-react .exercicio-detalhes dd {
+  margin: 0;
+}
+
+.treina-react .perfil-form {
+  gap: var(--treina-space-4);
+}
+
+.treina-react .perfil-equipamentos {
+  margin: 0;
+}
+
+.treina-react .perfil-equipamentos legend {
+  padding-inline: var(--treina-space-2);
+  font-weight: 700;
+}
+
+.treina-react .treina-choice {
+  display: flex;
+  min-height: var(--treina-control-min-height);
+  align-items: center;
+  gap: var(--treina-space-2);
+  padding: var(--treina-space-2);
+  border: var(--treina-border-width) solid var(--treina-color-border);
+  border-radius: var(--treina-radius-sm);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.treina-react .treina-choice input {
+  accent-color: var(--treina-color-primary);
+}

@@ -1,0 +1,37 @@
+:root {
+  --treina-color-background: #0e110f;
+  --treina-color-surface: #171c18;
+  --treina-color-surface-raised: #202721;
+  --treina-color-border: #39443b;
+  --treina-color-text: #f4f8f4;
+  --treina-color-text-muted: #b6c3b8;
+  --treina-color-primary: #43db85;
+  --treina-color-on-primary: var(--treina-color-background);
+  --treina-color-primary-hover: #67e5a0;
+  --treina-color-primary-pressed: #37c573;
+  --treina-color-selected: #23392b;
+  --treina-color-focus: var(--treina-color-primary);
+  --treina-color-error: #ff9090;
+
+  --treina-font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --treina-font-size-body: 1.125rem;
+  --treina-font-size-body-compact: 1rem;
+  --treina-line-height-body: 1.45;
+
+  --treina-space-1: 4px;
+  --treina-space-2: 8px;
+  --treina-space-3: 12px;
+  --treina-space-4: 16px;
+  --treina-space-6: 24px;
+  --treina-space-8: 32px;
+  --treina-space-12: 48px;
+
+  --treina-border-width: 1px;
+  --treina-radius-sm: 8px;
+  --treina-radius-md: 12px;
+  --treina-radius-lg: 16px;
+  --treina-shadow-raised: 0 8px 24px rgb(0 0 0 / 25%);
+  --treina-control-min-height: 44px;
+  --treina-focus-width: 2px;
+  --treina-focus-offset: 3px;
+}

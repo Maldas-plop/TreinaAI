@@ -1,0 +1,11 @@
+
+@import '../../shared/design-system/base.css';
+
+#root {
+  min-height: 100vh;
+  min-height: 100svh;
+  max-width: 1120px;
+  box-sizing: border-box;
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 40px);
+}

@@ -1,0 +1,93 @@
+
+:where(.app-shell, .app-shell *) {
+  box-sizing: border-box;
+}
+
+.app-shell {
+  --shell-sidebar-width: 0px;
+  --shell-header-height: calc(64px + env(safe-area-inset-top, 0px));
+  --shell-bottom-nav-height: calc(68px + env(safe-area-inset-bottom, 0px));
+  min-height: 100vh;
+  min-height: 100svh;
+  padding-inline-start: var(--shell-sidebar-width);
+  padding-block-end: var(--shell-bottom-nav-height);
+  background: var(--treina-color-background);
+}
+
+.main-content {
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 40px);
+}
+
+.home-semana svg,
+.home-atalho svg {
+  flex-shrink: 0;
+  color: var(--treina-color-primary);
+}
+
+.home-atalho {
+  color: var(--treina-color-text);
+  text-decoration: none;
+}
+
+.home-atalho:hover {
+  border-color: var(--treina-color-primary);
+  background: var(--treina-color-surface-raised);
+}
+
+.app-shell :is(.home-atalho, .shell-brand, .shell-profile, .shell-nav-link):focus-visible {
+  outline: var(--treina-focus-width) solid var(--treina-color-focus);
+  outline-offset: var(--treina-focus-offset);
+}
+
+.remote-page {
+  min-width: 0;
+}
+
+.remote-status {
+  color: var(--treina-color-text-muted);
+}
+
+.auth-page {
+  max-width: 540px;
+  margin-inline: auto;
+}
+
+.auth-link {
+  width: fit-content;
+  border: 0;
+  background: transparent;
+  color: var(--treina-color-primary);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.auth-link:focus-visible {
+  outline: var(--treina-focus-width) solid var(--treina-color-focus);
+  outline-offset: var(--treina-focus-offset);
+}
+
+.importacao-local {
+  margin-block-end: var(--treina-space-6);
+  overflow-wrap: anywhere;
+}
+
+.importacao-local input {
+  accent-color: var(--treina-color-primary);
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    --shell-sidebar-width: 100px;
+    --shell-bottom-nav-height: 0px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    --shell-sidebar-width: 232px;
+  }
+}
