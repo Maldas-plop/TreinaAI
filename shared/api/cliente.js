@@ -78,9 +78,11 @@ export function criarCliente(baseUrl, conectar) {
         credentials: cookie ? 'include' : 'omit',
         headers: dados === undefined ? headers : { ...headers, 'Content-Type': 'application/json' },
         body: dados === undefined ? undefined : JSON.stringify(dados),
-        signal: AbortSignal.timeout(
-          caminho === '/api/v1/ia/treinos' && metodo === 'POST' ? 120_000 : 10_000,
-        ),
+       signal: AbortSignal.timeout(
+  caminho === '/api/v1/ia/treinos' && metodo === 'POST'
+    ? 360_000
+    : 10_000,
+),
       })
     } catch {
       publicar({ rede: false })

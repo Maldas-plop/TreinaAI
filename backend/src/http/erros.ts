@@ -17,7 +17,13 @@ export class FiltroHttp implements ExceptionFilter {
     const mensagem = typeof corpo === 'string'
       ? corpo
       : (corpo as { message?: string | string[] } | null)?.message
-    const texto = status < 500 && mensagem ? mensagem : 'Não foi possível atender à solicitação.'
+    const mensagemPermitida =
+  erro instanceof HttpException
+  && (status < 500 || status === 502 || status === 503)
+
+const texto = mensagemPermitida && mensagem
+  ? mensagem
+  : 'Não foi possível atender à solicitação.'
 
     if (host.getType<string>() === 'graphql') {
       return new GraphQLError(Array.isArray(texto) ? texto.join(' ') : texto, {

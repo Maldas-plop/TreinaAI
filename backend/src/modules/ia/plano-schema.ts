@@ -21,13 +21,12 @@ export const planoJsonSchema = {
   type: 'object',
   properties: {
     nome: { type: 'string' },
-    duracaoSemanas: { type: 'integer', enum: [4, 8, 12] },
-    periodizacao: { type: 'string', enum: [...padroesCiclo] },
+    duracaoSemanas: { type: 'integer' },
+    periodizacao: { type: 'string' },
     objetivoCiclo: { type: 'string' },
+
     fases: {
       type: 'array',
-      minItems: 2,
-      maxItems: 4,
       items: {
         type: 'object',
         properties: {
@@ -37,29 +36,39 @@ export const planoJsonSchema = {
           estrategia: { type: 'string' },
           recuperacao: { type: 'boolean' },
         },
-        required: ['semanaInicial', 'semanaFinal', 'objetivo', 'estrategia', 'recuperacao'],
+        required: [
+          'semanaInicial',
+          'semanaFinal',
+          'objetivo',
+          'estrategia',
+          'recuperacao',
+        ],
       },
     },
+
     justificativaFrequencia: { type: 'string' },
+
     semana: {
       type: 'array',
-      minItems: 1,
-      maxItems: 7,
       items: {
         type: 'object',
         properties: {
           diaSemana: { type: 'integer' },
-          local: { type: 'string', enum: ['casa', 'academia', 'ar_livre'] },
+          local: { type: 'string' },
           titulo: { type: 'string' },
           foco: { type: 'string' },
-          gruposMusculares: { type: 'array', minItems: 1, items: { type: 'string', enum: grupos } },
+
+          gruposMusculares: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+
           estimativaMinutos: { type: 'integer' },
           aquecimento: { type: 'string' },
           volumeReduzidoJustificativa: { type: 'string' },
+
           exercicios: {
             type: 'array',
-            minItems: 1,
-            maxItems: 9,
             items: {
               type: 'object',
               properties: {
@@ -73,20 +82,42 @@ export const planoJsonSchema = {
                 rirAlvo: { type: ['integer', 'null'] },
               },
               required: [
-                'codigo', 'series', 'repeticoesMin', 'repeticoesMax', 'duracaoSegundos',
-                'descansoSegundos', 'rpeAlvo', 'rirAlvo',
+                'codigo',
+                'series',
+                'repeticoesMin',
+                'repeticoesMax',
+                'duracaoSegundos',
+                'descansoSegundos',
+                'rpeAlvo',
+                'rirAlvo',
               ],
             },
           },
         },
         required: [
-          'diaSemana', 'local', 'titulo', 'foco', 'gruposMusculares', 'estimativaMinutos',
-          'aquecimento', 'exercicios',
-        ],
+  'diaSemana',
+  'local',
+  'titulo',
+  'foco',
+  'gruposMusculares',
+  'estimativaMinutos',
+  'aquecimento',
+  'volumeReduzidoJustificativa',
+  'exercicios',
+],
       },
     },
   },
-  required: ['nome', 'duracaoSemanas', 'periodizacao', 'objetivoCiclo', 'fases', 'semana'],
+
+ required: [
+  'nome',
+  'duracaoSemanas',
+  'periodizacao',
+  'objetivoCiclo',
+  'justificativaFrequencia',
+  'fases',
+  'semana',
+],
 } as const
 
 function objeto(valor: unknown): Record<string, unknown> {

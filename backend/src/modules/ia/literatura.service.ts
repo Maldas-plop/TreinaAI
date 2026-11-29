@@ -29,30 +29,36 @@ interface ItemCache {
 const validadeCacheMs = 30 * 60 * 1000
 const cache = new Map<string, ItemCache>()
 
-function idadeEmFaixa(idade: number) {
-  if (idade < 30) return 'young adults'
-  if (idade < 60) return 'adults'
-  return 'older adults'
-}
-
 function termosObjetivo(objetivo: string) {
   const termos: Record<string, string> = {
-    emagrecimento: 'exercise OR physical activity',
-    hipertrofia: 'resistance training OR strength training',
-    condicionamento: 'aerobic exercise OR physical activity',
-    saude: 'physical activity OR exercise',
+    emagrecimento:
+      '("exercise" OR "physical activity") AND ("weight loss" OR "body composition")',
+
+    hipertrofia:
+      '("resistance training" OR "strength training") AND ("muscle hypertrophy" OR "muscle growth")',
+
+    condicionamento:
+      '("aerobic exercise" OR "endurance training" OR "cardiorespiratory fitness")',
+
+    saude:
+      '("physical activity" OR "exercise training") AND ("health" OR "physical fitness")',
   }
+
   return termos[objetivo] ?? termos.saude
 }
 
 function consultaPerfil(perfil: PerfilTreino) {
-  const objetivo = termosObjetivo(perfil.objetivo ?? 'saude')
-  const contexto = perfil.localTreino === 'casa' ? 'home-based exercise' : 'resistance exercise'
-  const nivel = perfil.nivel === 'iniciante' ? 'beginner' : 'training'
-  const faixa = perfil.idade === null ? 'adults' : idadeEmFaixa(perfil.idade)
-  const base = 'TITLE_ABS:(' + objetivo + ' AND ' + contexto + ' AND ' + nivel + ' AND ' + faixa + ')'
+  const objetivo = termosObjetivo(
+    perfil.objetivo ?? 'saude',
+  )
+
+  const base = `(${objetivo}) AND HAS_ABSTRACT:y`
+
   return {
-    revisoes: base + ' AND (PUB_TYPE:Review OR PUB_TYPE:Guideline OR PUB_TYPE:"Systematic Review")',
+    revisoes:
+      base +
+      ' AND (PUB_TYPE:review OR PUB_TYPE:"systematic review" OR PUB_TYPE:"meta-analysis" OR PUB_TYPE:guideline)',
+
     ampla: base,
   }
 }
@@ -109,21 +115,32 @@ export async function consultarEuropePmc(
   url.searchParams.set('query', consulta)
   url.searchParams.set('format', 'json')
   url.searchParams.set('resultType', 'core')
-  url.searchParams.set('pageSize', '12')
+  url.searchParams.set('pageSize', '30')
 
   try {
     const resposta = await buscar(url, {
-      signal: AbortSignal.timeout(7000),
+     signal: AbortSignal.timeout(20000),
       headers: { Accept: 'application/json', 'User-Agent': 'TreinaAi-MVP/1.0' },
     })
-    if (!resposta.ok) throw new Error('Europe PMC respondeu com status não exitoso.')
+    if (!resposta.ok) {
+  throw new Error(
+    `Europe PMC retornou HTTP ${resposta.status}.`,
+  )
+}
 
     const dados = await resposta.json() as RespostaEuropePmc
     if (!Array.isArray(dados.resultList?.result)) throw new Error('Resposta do Europe PMC inválida.')
     return dados.resultList.result.map(mapearResultado).filter((item): item is FonteCientifica => Boolean(item))
-  } catch {
-    throw new ServiceUnavailableException('A pesquisa Europe PMC está indisponível. Tente novamente mais tarde.')
-  }
+ } catch (erro) {
+  console.error('[TreinaAi] Falha Europe PMC:', {
+    tipo: erro instanceof Error ? erro.name : 'Desconhecido',
+    mensagem: erro instanceof Error ? erro.message : 'Falha desconhecida',
+  })
+
+  throw new ServiceUnavailableException(
+    'A pesquisa Europe PMC está indisponível. Tente novamente mais tarde.',
+  )
+}
 }
 
 @Injectable()

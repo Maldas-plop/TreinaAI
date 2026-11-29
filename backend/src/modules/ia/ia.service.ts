@@ -206,25 +206,92 @@ export class IaService {
       throw new ForbiddenException('O Perfil contém uma limitação informada. Procure um profissional qualificado antes de gerar um treino.')
     }
 
-    this.limitarGeracoes(usuarioId)
     const duracaoSemanas = pedido.duracaoSemanas ?? 4
-    const memoria = await this.ciclos.memoria(usuarioId)
-    const fontes = await this.literatura.pesquisar(perfil)
-    if (fontes.length === 0) {
-      throw new ServiceUnavailableException('Não foram encontradas fontes científicas com resumo disponível. O treino não foi gerado.')
+const memoria = await this.ciclos.memoria(usuarioId)
+const fontes = await this.literatura.pesquisar(perfil)
+
+if (fontes.length === 0) {
+  throw new ServiceUnavailableException(
+    'Não foram encontradas fontes científicas com resumo disponível. O treino não foi gerado.',
+  )
+}
+
+const maximoTentativas = 3
+
+let motivoCorrecao: string | undefined
+let tokensEntradaTotal: number | null = null
+let tokensSaidaTotal: number | null = null
+
+for (
+  let tentativa = 1;
+  tentativa <= maximoTentativas;
+  tentativa += 1
+) {
+  this.limitarGeracoes(usuarioId)
+
+  console.log(
+    `[TreinaAi] Geração do planejamento: tentativa ${tentativa}/${maximoTentativas}`,
+  )
+
+  const resultado = await this.gerador.gerar(
+    perfil,
+    fontes,
+    duracaoSemanas,
+    memoria,
+    motivoCorrecao,
+  )
+
+  if (resultado.tokensEntrada !== null) {
+    tokensEntradaTotal =
+      (tokensEntradaTotal ?? 0) + resultado.tokensEntrada
+  }
+
+  if (resultado.tokensSaida !== null) {
+    tokensSaidaTotal =
+      (tokensSaidaTotal ?? 0) + resultado.tokensSaida
+  }
+
+  let plano: ReturnType<typeof validarPlano>
+
+  try {
+    plano = validarPlano(
+      resultado.plano,
+      perfil,
+      duracaoSemanas,
+    )
+  } catch (erro) {
+    if (!(erro instanceof BadRequestException)) {
+      throw erro
     }
 
-    const resultado = await this.gerador.gerar(perfil, fontes, duracaoSemanas, memoria)
-    const plano = validarPlano(resultado.plano, perfil, duracaoSemanas)
-    return this.persistir(
-      usuarioId,
-      perfil,
-      plano,
-      fontes,
-      memoria,
-      resultado.tokensEntrada,
-      resultado.tokensSaida,
+    motivoCorrecao = erro.message
+
+    console.warn(
+      `[TreinaAi] Planejamento rejeitado na tentativa ${tentativa}:`,
+      motivoCorrecao,
     )
+
+    continue
+  }
+
+  console.log(
+    `[TreinaAi] Planejamento aprovado na tentativa ${tentativa}.`,
+  )
+
+  return this.persistir(
+    usuarioId,
+    perfil,
+    plano,
+    fontes,
+    memoria,
+    tokensEntradaTotal,
+    tokensSaidaTotal,
+  )
+}
+
+throw new BadRequestException(
+  'Não foi possível gerar um planejamento compatível com todas as regras de segurança. Nenhum plano foi salvo.',
+)
   }
 
   private async persistir(
