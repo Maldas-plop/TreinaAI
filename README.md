@@ -44,15 +44,72 @@ ALTER DEFAULT PRIVILEGES FOR ROLE treinaai_migrador IN SCHEMA public
 
 Preencha `DATABASE_URL` e `MIGRATION_DATABASE_URL` com a base `treinaai`, usando usuários distintos. Gere `JWT_SECRET` e `PROFILE_ENCRYPTION_KEY` diferentes, ambos com 32 bytes em Base64. A chave de criptografia precisa de backup privado: sem ela as limitações cifradas não podem ser recuperadas.
 
-## Gemini e literatura
+node -e "const c = require('node:crypto'); console.log('JWT_SECRET=' + c.randomBytes(32).toString('base64')); console.log('PROFILE_ENCRYPTION_KEY=' + c.randomBytes(32).toString('base64'))"
 
-O provedor é exclusivamente Google Gemini via SDK oficial `@google/genai`. O modelo padrão configurado é `gemini-3.5-flash-lite`; pode ser substituído por `GEMINI_MODEL` quando o nome estiver disponível para o projeto no Google AI Studio. Chave vazia desativa a geração e o app informa indisponibilidade; treinos demonstrativos continuam disponíveis. Não há ativação de plano pago ou cobrança automática pelo código.
+## Gemini e literatura científica
 
-Adquira/configure a chave no Google AI Studio e grave somente em `backend/.env` (`GEMINI_API_KEY`). Não a coloque em variáveis `VITE_*`, frontend, coleção Postman ou Git. Variáveis adicionais: `GEMINI_API_URL` (opcional HTTPS), `GEMINI_TIMEOUT_MS`, `GEMINI_MAX_OUTPUT_TOKENS` e `IA_GERACOES_POR_HORA`. Confira preços, quotas e política de dados da conta Google antes de usar; o plano gratuito pode ter condições de uso de dados distintas.
+O TreinaAí utiliza o Google Gemini por meio do SDK oficial `@google/genai`. O modelo configurado no projeto é `gemini-3.5-flash-lite`, podendo ser substituído por outro modelo compatível e disponível para a conta utilizada.
 
-Europe PMC é consultado em seu endpoint público oficial. A integração usa resultados `core`, guarda cache em memória por 30 minutos e timeout de 7 segundos. Metadados e abstracts recuperados são apresentados com links e identificadores reais; abstract não é artigo integral. Falha externa ou ausência de abstracts impede geração e não cria fontes sintéticas.
+A chave de acesso deve ser obtida no Google AI Studio e armazenada exclusivamente no arquivo `backend/.env`, na variável `GEMINI_API_KEY`.
 
-Antes da primeira geração é exigida triagem preventiva. Respostas são cifradas e sinais positivos bloqueiam a automação. Uma caixa de consentimento autoriza envio de preferências minimizadas sem nome, e-mail, IDs, peso ou texto de restrição. Lista fechada de exercícios, validação de equipamentos, limites de volume e schema são aplicados pelo backend independentemente do modelo. Trata-se de orientação geral automatizada; não há revisão humana efetiva implementada.
+https://aistudio.google.com/apikey
+
+Sem uma chave válida, a geração personalizada permanece indisponível, mas os treinos demonstrativos e as demais funcionalidades compatíveis continuam acessíveis.
+
+### Configurações recomendadas
+
+| Variável | Valor de referência | Finalidade |
+|---|---|---|
+| GEMINI_TIMEOUT_MS | 90000 | Tempo máximo por chamada ao Gemini, em milissegundos |
+| GEMINI_MAX_OUTPUT_TOKENS | 8192 | Limite de tokens de saída |
+| IA_GERACOES_POR_HORA | 3 | Limite horário de chamadas por usuário |
+| GEMINI_MODEL | gemini-3.5-flash-lite | Modelo configurado no projeto |
+
+Os limites e eventuais custos do provedor externo dependem das condições da conta Google utilizada. O sistema não realiza contratação automática de serviços pagos.
+
+### Pesquisa científica
+
+A integração com Europe PMC recupera publicações científicas relacionadas ao objetivo de treinamento do usuário.
+
+A pesquisa prioriza revisões científicas, revisões sistemáticas, metanálises e diretrizes, utilizando uma consulta mais ampla quando necessário.
+
+- Até 30 resultados por consulta.
+- Seleção de até cinco referências com resumo disponível.
+- Cache em memória com duração de 30 minutos.
+- Timeout de 20 segundos por consulta.
+- Metadados, identificadores e links provenientes do serviço externo.
+
+Na indisponibilidade da API ou ausência de referências com resumo, a geração é interrompida. O sistema não utiliza referências científicas fictícias.
+
+### Geração e autocorreção do planejamento
+
+O motor de personalização utiliza as preferências do usuário, o catálogo de exercícios, o histórico de desempenho e a literatura científica recuperada para gerar ciclos de treinamento de 4, 8 ou 12 semanas.
+
+O backend valida a resposta produzida pelo Gemini, verificando:
+
+- Compatibilidade com equipamentos e ambiente.
+- Quantidade de exercícios.
+- Séries, repetições, duração e descanso.
+- Intensidade por RPE ou RIR.
+- Frequência semanal e recuperação muscular.
+- Organização das fases de periodização.
+- Tempo disponível para cada sessão.
+
+Quando o planejamento é rejeitado pelo validador, o sistema pode solicitar sua regeneração, informando ao Gemini o motivo da rejeição.
+
+São permitidas até três chamadas por solicitação, incluindo a geração inicial e duas possíveis correções, respeitando o limite horário do usuário. As referências científicas são reutilizadas durante esse processo.
+
+Somente planejamentos aprovados pelo backend são persistidos no PostgreSQL.
+
+O cliente frontend possui um limite de espera de 360 segundos para a geração personalizada, permitindo acomodar as chamadas externas e as possíveis correções.
+
+### Segurança e privacidade
+
+A geração exige consentimento e triagem preventiva. Sinais de risco ou limitações informadas bloqueiam a geração automática.
+
+As informações enviadas ao modelo são minimizadas, sem nome, e-mail, identificadores pessoais, peso ou descrição textual de restrições médicas.
+
+O TreinaAí oferece orientações gerais de atividade física e não substitui profissionais qualificados. As referências recuperadas contextualizam o planejamento, mas não constituem validação clínica individual.
 
 ## Migrações e seeds
 

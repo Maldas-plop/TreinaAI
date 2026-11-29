@@ -4,7 +4,7 @@ name: treinaai
 x-api: &config-api
   build:
     context: ./backend
-  environment:
+  environment: &ambiente-api
     PORT: 3000
     HOST: 0.0.0.0
     NODE_ENV: development
@@ -17,8 +17,8 @@ x-api: &config-api
     GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     GEMINI_API_URL: ${GEMINI_API_URL:-}
-    GEMINI_TIMEOUT_MS: ${GEMINI_TIMEOUT_MS:-30000}
-    GEMINI_MAX_OUTPUT_TOKENS: ${GEMINI_MAX_OUTPUT_TOKENS:-4096}
+    GEMINI_TIMEOUT_MS: ${GEMINI_TIMEOUT_MS:-90000}
+GEMINI_MAX_OUTPUT_TOKENS: ${GEMINI_MAX_OUTPUT_TOKENS:-8192}
     IA_GERACOES_POR_HORA: ${IA_GERACOES_POR_HORA:-3}
     EUROPE_PMC_API_URL: ${EUROPE_PMC_API_URL:-https://www.ebi.ac.uk/europepmc/webservices/rest}
 
@@ -69,7 +69,9 @@ services:
   migrar:
     <<: *config-api
     profiles: ["migracao"]
-    environment:
+       environment:
+      <<: *ambiente-api
+      MIGRATION_DATABASE_URL: postgres://treinaai_migrador:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}@postgres/treinaai
       MIGRATION_DATABASE_URL: postgres://treinaai_migrador:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD}@postgres/treinaai
     depends_on:
       postgres:
