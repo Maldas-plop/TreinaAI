@@ -12,18 +12,30 @@ const origem = 'http://localhost:5173'
 const senha = 'Senha exclusiva de integração 2026!'
 
 function planoDeTeste() {
+  const aquecimento = 'Movimento leve e confortável antes da sessão.'
+  const exercicios = [
+    { codigo: 'agachamento_corporal', series: 2, repeticoesMin: 8, repeticoesMax: 10, duracaoSegundos: null, descansoSegundos: 60, rpeAlvo: 6, rirAlvo: null },
+    { codigo: 'flexao_parede', series: 2, repeticoesMin: 8, repeticoesMax: 10, duracaoSegundos: null, descansoSegundos: 60, rpeAlvo: 6, rirAlvo: null },
+    { codigo: 'ponte_gluteos', series: 2, repeticoesMin: 8, repeticoesMax: 10, duracaoSegundos: null, descansoSegundos: 60, rpeAlvo: 6, rirAlvo: null },
+  ]
   return {
     nome: 'Plano de teste automatizado',
+    duracaoSemanas: 4,
+    periodizacao: 'autorregulada',
+    objetivoCiclo: 'Consolidar técnica e consistência com esforço moderado.',
+    fases: [
+      { semanaInicial: 1, semanaFinal: 3, objetivo: 'Consolidar a técnica dos movimentos.', estrategia: 'Manter esforço confortável e observar a execução.', recuperacao: false },
+      { semanaInicial: 4, semanaFinal: 4, objetivo: 'Priorizar recuperação e revisão do ciclo.', estrategia: 'Reduzir o estímulo e rever a consistência alcançada.', recuperacao: true },
+    ],
     semana: [1, 3, 5].map((diaSemana) => ({
       diaSemana,
+      local: 'casa',
       titulo: 'Treino seguro ' + diaSemana,
       foco: 'corpo_inteiro',
-      estimativaMinutos: 25,
-      exercicios: [
-        { codigo: 'agachamento_corporal', series: 2, repeticoes: 10, duracaoSegundos: null, descansoSegundos: 90 },
-        { codigo: 'flexao_parede', series: 2, repeticoes: 10, duracaoSegundos: null, descansoSegundos: 90 },
-        { codigo: 'ponte_gluteos', series: 2, repeticoes: 10, duracaoSegundos: null, descansoSegundos: 90 },
-      ],
+      gruposMusculares: ['quadriceps', 'peitoral', 'gluteos'],
+      estimativaMinutos: 16,
+      aquecimento,
+      exercicios,
     })),
   }
 }
@@ -132,6 +144,15 @@ test('IA: triagem bloqueia risco, plano é privado e entra no histórico existen
   await prepararPerfil(owner)
   await prepararPerfil(other)
 
+  const { rows: [dono] } = await db.query('SELECT id FROM usuarios WHERE email = $1', [owner.email])
+  const { rows: [planoLegado] } = await db.query(`
+    INSERT INTO planos_personalizados (
+      usuario_id, nome, objetivo, modelo, versao_perfil, dados
+    )
+    VALUES ($1, 'Plano legado', 'saude', 'fixture-anterior', 1, $2::jsonb)
+    RETURNING id
+  `, [dono.id, JSON.stringify({ nome: 'Plano legado', dias: [], fontes: [] })])
+
   const triagem = await solicitar('/api/v1/ia/triagem', {
     token: owner.token,
     metodo: 'POST',
@@ -159,6 +180,12 @@ test('IA: triagem bloqueia risco, plano é privado e entra no histórico existen
   assert.equal(gerado.corpo.fontes[0].id, 'TEST:fixture')
   assert.equal(geracoes, 1)
 
+  const planosSalvos = await solicitar('/api/v1/ia/treinos', { token: owner.token })
+  const legadoPreservado = planosSalvos.corpo.find((plano) => plano.id === planoLegado.id)
+  assert.ok(legadoPreservado)
+  assert.equal(legadoPreservado.duracaoSemanas ?? null, null)
+  assert.deepEqual(legadoPreservado.dias, [])
+
   const catalogoOwner = await graphql(owner, '{ treinos { id nome personalizado diaSemana exercicios { nome instrucoes } } }')
   const treinoPrivado = catalogoOwner.corpo.data.treinos.find((treino) => treino.personalizado)
   assert.ok(treinoPrivado)
@@ -181,12 +208,56 @@ test('IA: triagem bloqueia risco, plano é privado e entra no histórico existen
     }
   `, { input: { sessaoId: sessao.id, revisao: sessao.revisao, posicoes: [0, 1, 2] } })
   assert.equal(atualizar.corpo.data.atualizarExercicios.revisao, 2)
+
+  const desempenho = await solicitar('/api/v1/sessoes/me/' + sessao.id + '/desempenho', {
+    token: owner.token,
+    metodo: 'POST',
+    dados: {
+      posicao: 0,
+      series: [
+        { numero: 1, repeticoesRealizadas: 10, cargaKg: 0, rpe: 6, concluida: true, dor: false },
+        { numero: 2, repeticoesRealizadas: 10, cargaKg: 0, rir: 4, concluida: true, dor: false },
+      ],
+    },
+  })
+  assert.equal(desempenho.resposta.status, 201, JSON.stringify(desempenho.corpo))
+  assert.equal(desempenho.corpo.gravadas, 2)
+
+  const desempenhoAlheio = await solicitar('/api/v1/sessoes/me/' + sessao.id + '/desempenho', {
+    token: other.token,
+    metodo: 'POST',
+    dados: { posicao: 0, series: [{ numero: 1, concluida: true, dor: false }] },
+  })
+  assert.equal(desempenhoAlheio.resposta.status, 404)
+
   const concluir = await graphql(owner, `
     mutation($input: ConcluirSessaoInput!) {
       concluirSessao(input: $input) { estado }
     }
   `, { input: { sessaoId: sessao.id, revisao: 2 } })
   assert.equal(concluir.corpo.data.concluirSessao.estado, 'CONCLUIDA')
+
+  const avaliacao = await solicitar('/api/v1/sessoes/me/' + sessao.id + '/avaliacao', {
+    token: owner.token,
+    metodo: 'POST',
+    dados: { avaliacao: 4, recuperacao: 4, dor: false },
+  })
+  assert.equal(avaliacao.resposta.status, 201, JSON.stringify(avaliacao.corpo))
+
+  const progressoCiclo = await solicitar('/api/v1/ia/treinos/' + gerado.corpo.id + '/progresso', {
+    token: owner.token,
+  })
+  assert.equal(progressoCiclo.resposta.status, 200)
+  assert.equal(progressoCiclo.corpo.sessoesRealizadas, 1)
+
+  const relatorioCiclo = await solicitar('/api/v1/ia/treinos/' + gerado.corpo.id + '/relatorio', {
+    token: owner.token,
+  })
+  assert.equal(relatorioCiclo.resposta.status, 200)
+  assert.equal(relatorioCiclo.corpo.sessoesRealizadas, 1)
+  assert.equal(relatorioCiclo.corpo.exerciciosPrescritos, 3)
+  assert.equal(relatorioCiclo.corpo.exerciciosConcluidos, 3)
+  assert.equal(relatorioCiclo.corpo.comparacaoPorExercicio[0].seriesConcluidas, 2)
 
   const historico = await graphql(owner, `
     { historico(periodo: COMPLETO, fuso: "America/Sao_Paulo") { itens { nome } } }

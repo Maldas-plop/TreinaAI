@@ -1,9 +1,10 @@
 
 import TreinoCard from './TreinoCard.jsx'
 import GerarPlanoCard from './GerarPlanoCard.jsx'
+import PlanoCicloCard from './PlanoCicloCard.jsx'
 
 function ListaTreinos({
-  treinos, treinoAtivo, erro, onIniciar, onDescartar, ocupado,
+  treinos, planos = [], ciclos = {}, treinoAtivo, erro, onIniciar, onDescartar, ocupado,
   estadoIa, triagem, gerandoPlano, erroIa, sucessoIa, onResponderTriagem, onGerarPlano,
 }) {
   return (
@@ -39,8 +40,26 @@ function ListaTreinos({
         onResponderTriagem={onResponderTriagem}
         onGerarPlano={onGerarPlano}
       />
-      <div className="treina-grid">
-        {treinos.map((treino) => (
+      {planos.length > 0 && (
+        <section className="treina-stack" aria-labelledby="planos-ciclo-titulo">
+          <h2 id="planos-ciclo-titulo" className="treina-card-title">Meus planos personalizados</h2>
+          {planos.map((plano) => (
+            <PlanoCicloCard
+              key={plano.id}
+              plano={plano}
+              treinos={treinos}
+              progresso={ciclos[plano.id]}
+              desabilitado={ocupado || Boolean(treinoAtivo)}
+              onIniciar={onIniciar}
+            />
+          ))}
+        </section>
+      )}
+
+      <section className="treina-stack" aria-labelledby="catalogo-tradicional-titulo">
+        <h2 id="catalogo-tradicional-titulo" className="treina-card-title">Catálogo de treinos</h2>
+        <div className="treina-grid">
+        {treinos.filter((treino) => !treino.personalizado || !treino.planoId).map((treino) => (
           <TreinoCard
             key={treino.id}
             treino={treino}
@@ -49,7 +68,8 @@ function ListaTreinos({
             onIniciar={() => onIniciar(treino)}
           />
         ))}
-      </div>
+        </div>
+      </section>
     </div>
   )
 }

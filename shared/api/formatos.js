@@ -5,6 +5,12 @@ const equipamentos = {
   colchonete: 'Colchonete',
   barra_fixa: 'Barra fixa',
   aparelhos: 'Aparelhos de academia',
+  barra: 'Barra olímpica',
+  anilhas: 'Anilhas',
+  banco: 'Banco de musculação',
+  polia: 'Polias e cabos',
+  cardio_maquina: 'Equipamento cardiovascular',
+  cadeira: 'Cadeira firme',
 }
 
 export function perfilParaApi(perfil) {

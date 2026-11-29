@@ -1,5 +1,6 @@
 
 import { fileURLToPath, URL } from 'node:url'
+import { env } from 'node:process'
 
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import vue from '@vitejs/plugin-vue'
@@ -30,9 +31,9 @@ export default defineConfig({
     include: ['@lucide/vue'],
   },
   server: {
-    port: 5175,
+    port: Number(env.TREINAAI_VITE_PORT || 5175),
     strictPort: true,
-    origin: 'http://localhost:5175',
+    origin: env.TREINAAI_VITE_ORIGIN || 'http://localhost:5175',
     fs: {
       allow: [
         searchForWorkspaceRoot(projectRoot),

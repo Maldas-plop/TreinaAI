@@ -1,6 +1,12 @@
 
 import { ArrowRight, Clock, Dumbbell } from 'lucide-react'
 
+const niveis = {
+  iniciante: 'Iniciante',
+  intermediario: 'Intermediário',
+  avancado: 'Avançado',
+}
+
 function TreinoCard({ treino, ativo, desabilitado, onIniciar }) {
   return (
     <article className="treina-card treino-card">
@@ -20,7 +26,7 @@ function TreinoCard({ treino, ativo, desabilitado, onIniciar }) {
       )}
       <div className="treina-row treino-detalhes treina-muted">
         <span><Clock size={16} aria-hidden="true" /> {treino.duracao ?? treino.estimativaMinutos + ' min'} estimados</span>
-        <span>{treino.nivel}</span>
+        <span>{niveis[treino.nivel] ?? treino.nivel}</span>
       </div>
       {treino.personalizado && treino.fontes?.length > 0 && (
         <details className="treino-fontes">

@@ -36,8 +36,12 @@ type Treino {
   nivel: String!
   estimativaMinutos: Int!
   personalizado: Boolean!
+  local: String
   diaSemana: Int
   foco: String
+  gruposMusculares: [String!]!
+  duracaoSemanas: Int
+  planoId: ID
   fontes: [FonteCientifica!]!
   aquecimento: String
   seguranca: [String!]!
@@ -53,6 +57,17 @@ type Exercicio {
   descanso: String!
   instrucoes: String!
   equipamentos: [String!]!
+  grupoPrincipal: String
+  gruposSecundarios: [String!]!
+  padrao: String
+  modalidade: String
+  tipoExecucao: String
+  preventivas: String
+  repeticoesMin: Int
+  repeticoesMax: Int
+  duracaoSegundos: Int
+  rpeAlvo: Float
+  rirAlvo: Int
 }
 
 type FonteCientifica {

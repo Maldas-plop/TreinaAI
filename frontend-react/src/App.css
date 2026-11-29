@@ -142,6 +142,48 @@
   padding-inline-start: var(--treina-space-6);
 }
 
+.treina-react .exercicio-registro {
+  display: grid;
+  gap: var(--treina-space-3);
+  padding-block: var(--treina-space-2);
+}
+
+.treina-react .exercicio-registro > summary {
+  min-height: var(--treina-control-min-height);
+  display: flex;
+  align-items: center;
+  color: var(--treina-color-primary);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.treina-react .exercicio-serie {
+  display: grid;
+  gap: var(--treina-space-3);
+  margin: 0;
+}
+
+.treina-react .exercicio-serie legend {
+  padding-inline: var(--treina-space-2);
+  font-weight: 700;
+}
+
+.treina-react .plano-ciclo-sessao {
+  display: grid;
+  gap: var(--treina-space-3);
+  padding-block: var(--treina-space-3);
+  border-block-start: var(--treina-border-width) solid var(--treina-color-border);
+}
+
+.treina-react .plano-ciclo-sessao .treina-row {
+  flex-wrap: wrap;
+}
+
+.treina-react .plano-ciclo-sessao h4,
+.treina-react .plano-ciclo-sessao p {
+  margin: 0;
+}
+
 .treina-react .treina-success {
   color: var(--treina-color-primary);
 }

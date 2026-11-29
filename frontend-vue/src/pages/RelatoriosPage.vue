@@ -25,6 +25,13 @@ const filtros = [
   { valor: null, rotulo: 'Histórico completo' },
 ]
 
+const acaoProgressao = {
+  progredir: 'Considerar progressão pequena',
+  manter: 'Manter e reavaliar',
+  reduzir: 'Reduzir o estímulo',
+  avaliacao_profissional: 'Interromper progressão e procurar orientação',
+}
+
 const periodo = ref(7)
 const maisSessoes = ref([])
 const proxima = ref(null)
@@ -42,7 +49,21 @@ const remoto = consultaConta(props.api, async () => {
   const fuso = fusoAtual()
   const filtro = periodoApi()
   const [pagina, totais] = await Promise.all([props.api.historico(filtro, fuso), props.api.relatorio(filtro, fuso)])
-  return { pagina, totais: resumoParaTela(totais) }
+  let planos = []
+  try {
+    const resposta = await props.api.planosPersonalizados()
+    planos = resposta.dados ?? []
+  } catch {
+    // A listagem de sessões e os totais permanecem disponíveis sem relatórios de ciclo.
+  }
+  const ciclos = await Promise.all(planos.map(async (plano) => {
+    try {
+      return await props.api.relatorioCiclo(plano.id)
+    } catch {
+      return null
+    }
+  }))
+  return { pagina, totais: resumoParaTela(totais), ciclos: ciclos.filter(Boolean) }
 })
 
 watch(periodo, () => { void remoto.atualizar() })
@@ -155,6 +176,66 @@ function descricaoDuracao(sessao) {
           {{ carregandoMais ? 'Carregando…' : 'Carregar mais' }}
         </button>
       </section>
+      <section v-if="remoto.dados?.ciclos?.length" class="treina-stack" aria-labelledby="comparacao-ciclos-titulo">
+        <h2 id="comparacao-ciclos-titulo" class="treina-card-title">Evolução dos ciclos personalizados</h2>
+        <div class="treina-card relatorios-ciclos-tabela" role="table" aria-label="Comparação entre ciclos">
+          <div class="relatorios-ciclos-linha relatorios-ciclos-linha--cabecalho" role="row">
+            <strong role="columnheader">Ciclo</strong>
+            <strong role="columnheader">Sessões</strong>
+            <strong role="columnheader">Exercícios concluídos</strong>
+            <strong role="columnheader">Volume registrado</strong>
+          </div>
+          <div v-for="ciclo in remoto.dados.ciclos" :key="'comparacao:' + ciclo.planoId"
+            class="relatorios-ciclos-linha" role="row">
+            <span role="cell">{{ ciclo.nome }}</span>
+            <span role="cell">{{ ciclo.sessoesRealizadas }}</span>
+            <span role="cell">{{ ciclo.exerciciosConcluidos }}</span>
+            <span role="cell">{{ ciclo.volumeCargaRepeticoes || 'Sem registro' }}</span>
+          </div>
+        </div>
+        <article v-for="ciclo in remoto.dados.ciclos" :key="ciclo.planoId" class="treina-card">
+          <h3 class="treina-card-title">{{ ciclo.nome }}</h3>
+          <div class="treina-grid">
+            <div><span class="treina-muted">Sessões</span><strong class="treina-value">{{ ciclo.sessoesRealizadas }}</strong></div>
+            <div><span class="treina-muted">Exercícios concluídos</span><strong class="treina-value">{{ ciclo.exerciciosConcluidos }}</strong></div>
+            <div><span class="treina-muted">Volume carga × repetições registrado</span>
+              <strong class="treina-value">{{ ciclo.volumeCargaRepeticoes || 'Sem registro' }}</strong></div>
+          </div>
+          <p v-if="ciclo.esforcoMedio !== null" class="treina-muted">
+            RPE médio registrado: {{ Number(ciclo.esforcoMedio).toFixed(1) }}
+          </p>
+          <p v-if="ciclo.recuperacaoMedia !== null" class="treina-muted">
+            Recuperação média registrada: {{ Number(ciclo.recuperacaoMedia).toFixed(1) }} de 5
+          </p>
+          <p v-if="ciclo.duracaoEfetivaSegundos !== null" class="treina-muted">
+            Duração das séries registradas: {{ formatarDuracao(ciclo.duracaoEfetivaSegundos / 60) }}
+          </p>
+          <p v-if="ciclo.dificuldadeMedia !== null" class="treina-muted">
+            Dificuldade média registrada: {{ Number(ciclo.dificuldadeMedia).toFixed(1) }} de 5
+          </p>
+          <p class="treina-muted">{{ ciclo.limitacao }}</p>
+          <ul v-if="ciclo.comparacaoPorExercicio?.length" class="treina-stack">
+            <li v-for="exercicio in ciclo.comparacaoPorExercicio" :key="exercicio.codigo">
+              <strong>{{ exercicio.nome || exercicio.codigo }}</strong>
+              <span class="treina-muted">
+                Repetições: {{ exercicio.repeticoesPeriodoInicial ?? '—' }} → {{ exercicio.repeticoesPeriodoRecente ?? '—' }};
+                carga máxima: {{ exercicio.cargaPeriodoInicial ?? '—' }} → {{ exercicio.cargaPeriodoRecente ?? '—' }} kg.
+              </span>
+            </li>
+          </ul>
+          <section v-if="ciclo.recomendacoes?.length" class="treina-stack" aria-label="Orientações determinísticas de progressão">
+            <h4>Possibilidades para reavaliar</h4>
+            <ul>
+              <li v-for="recomendacao in ciclo.recomendacoes" :key="recomendacao.codigo">
+                <strong>{{ recomendacao.codigo }}:</strong>
+                {{ acaoProgressao[recomendacao.acao] }}.
+                {{ recomendacao.justificativa }}
+              </li>
+            </ul>
+            <p class="treina-muted">São sugestões baseadas apenas nos registros disponíveis; não alteram o plano automaticamente.</p>
+          </section>
+        </article>
+      </section>
       </template>
     </template>
   </div>
@@ -187,5 +268,24 @@ function descricaoDuracao(sessao) {
 
 .relatorios-sessao time {
   color: var(--treina-color-text-muted);
+}
+
+.relatorios-ciclos-tabela {
+  overflow-x: auto;
+}
+
+.relatorios-ciclos-linha {
+  display: grid;
+  min-width: 620px;
+  grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(120px, 1fr));
+  gap: var(--treina-space-3);
+  padding-block: var(--treina-space-3);
+  border-block-start: var(--treina-border-width) solid var(--treina-color-border);
+}
+
+.relatorios-ciclos-linha--cabecalho {
+  border-block-start: 0;
+  color: var(--treina-color-text-muted);
+  font-size: 0.875rem;
 }
 </style>

@@ -1,9 +1,9 @@
 import { BadGatewayException, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import { GoogleGenAI } from '@google/genai'
 import { ambiente } from '../../config/ambiente'
-import type { FonteCientifica, PerfilTreino } from './contratos'
-import { exerciciosSeguros } from './exercicios-seguros'
-import { planoJsonSchema } from './plano-schema'
+import type { FonteCientifica, MemoriaTreino, PerfilTreino } from './contratos'
+import { exerciciosCompativeis } from './exercicios-seguros'
+import { faixasDeExercicios, planoJsonSchema } from './plano-schema'
 
 export interface ResultadoModelo {
   plano: unknown
@@ -13,7 +13,12 @@ export interface ResultadoModelo {
 
 export interface GeradorModelo {
   configurado(): boolean
-  gerar(perfil: PerfilTreino, fontes: FonteCientifica[]): Promise<ResultadoModelo>
+  gerar(
+    perfil: PerfilTreino,
+    fontes: FonteCientifica[],
+    duracaoSemanas: 4 | 8 | 12,
+    memoria: MemoriaTreino,
+  ): Promise<ResultadoModelo>
 }
 
 export const GERADOR_MODELO = Symbol('GERADOR_MODELO')
@@ -26,34 +31,87 @@ function faixaEtaria(idade: number) {
 
 function instrucoesSistema() {
   return [
-    'Você cria planos conservadores de atividade física geral para adultos.',
-    'Não diagnostique, não prescreva tratamento e não sugira substituir um profissional.',
-    'Retorne apenas JSON compatível com o esquema fornecido.',
-    'Use exclusivamente códigos de exercícios presentes no contexto.',
-    'Cada sessão deve ter 3 ou 4 exercícios, até 3 séries, 6 a 15 repetições ou 20 a 45 segundos.',
-    'Use descanso de 60 a 180 segundos e respeite o tempo máximo informado.',
-    'Não invente fontes. As referências serão anexadas pelo backend.',
-    'Evite exercícios de alto impacto e progressões agressivas.',
+    'Planeje atividade física geral para adultos, sem diagnosticar, tratar ou substituir profissionais.',
+    'Use individualidade, especificidade, sobrecarga progressiva conservadora, periodização, recuperação e autorregulação.',
+    'Escolha livremente uma divisão adequada: corpo inteiro, superior/inferior, push-pull-legs ou divisão específica.',
+    'Não imponha divisão avançada a iniciantes e não prescreva dias intensos consecutivos para os mesmos grupos musculares.',
+    'Organize apenas o microciclo semanal enviado; descreva fases do ciclo solicitado sem expandir todos os treinos futuros.',
+    'Use apenas os códigos de exercícios do catálogo filtrado e respeite local, nível e equipamentos de cada sessão.',
+    'Escolha o número de exercícios dentro da faixa fornecida. Pode ficar abaixo do mínimo com justificativa individualizada.',
+    'Considere aquecimento, séries, repetições, duração, descanso e transição ao estimar o tempo real da sessão.',
+    'Use 1 a 4 séries, até 20 repetições, execução de até 600 segundos e esforço moderado (RPE 5 a 8 ou RIR 2 a 5).',
+    'Não prescreva carga máxima, falha muscular obrigatória, técnicas extremas ou progressão crescente obrigatória.',
+    'Ajuste a progressão pela consistência, desempenho, esforço, recuperação e relato de dor presentes na memória compacta.',
+    'Não envie ou solicite nomes, e-mails, identificadores, peso ou restrições médicas. A triagem e o bloqueio pertencem ao backend.',
+    'Use a literatura fornecida sem inventar fontes, resultados ou conclusões; as referências serão anexadas pelo backend.',
+    'Retorne somente JSON conforme o esquema estruturado. Não inclua códigos que não existam no catálogo.',
   ].join(' ')
 }
 
-export function construirContextoEntrada(perfil: PerfilTreino, fontes: FonteCientifica[]) {
-  const codigos = perfil.equipamentos
+function selecionarCatalogo(perfil: PerfilTreino) {
+  const locais = perfil.localTreino === 'ambos'
+    ? ['casa', 'academia']
+    : [perfil.localTreino ?? 'casa']
+  const permitidos = locais.flatMap((local) => exerciciosCompativeis(
+    local,
+    perfil.equipamentos,
+    perfil.nivel ?? 'iniciante',
+  ))
+  const vistos = new Set<string>()
+  const catalogo = permitidos.filter((exercicio) => {
+    if (vistos.has(exercicio.codigo)) return false
+    vistos.add(exercicio.codigo)
+    return true
+  })
+
+  return catalogo.slice(0, 100).map((exercicio) => ({
+    codigo: exercicio.codigo,
+    nome: exercicio.nome,
+    grupoPrincipal: exercicio.grupoPrincipal,
+    gruposSecundarios: exercicio.gruposSecundarios,
+    padrao: exercicio.padrao,
+    equipamentos: exercicio.equipamentos,
+    locais: exercicio.locais.filter((local) => locais.includes(local)),
+    modalidade: exercicio.modalidade,
+    tipoExecucao: exercicio.tipoExecucao,
+    instrucoes: exercicio.instrucoes,
+    preventivas: exercicio.preventivas,
+  }))
+}
+
+export function construirContextoEntrada(
+  perfil: PerfilTreino,
+  fontes: FonteCientifica[],
+  duracaoSemanas: 4 | 8 | 12 = 4,
+  memoria: MemoriaTreino | null = null,
+) {
+  const faixa = faixasDeExercicios[perfil.tempoTreino ?? 30]
   return {
-    faixaEtaria: faixaEtaria(perfil.idade!),
     objetivo: perfil.objetivo,
+    faixaEtaria: faixaEtaria(perfil.idade!),
     nivel: perfil.nivel,
-    local: perfil.localTreino,
-    equipamentosDisponiveis: codigos,
-    diasDisponiveis: Math.min(perfil.diasTreino!, 5),
+    localPreferido: perfil.localTreino,
+    equipamentosDisponiveis: perfil.equipamentos,
+    diasDisponiveis: perfil.diasTreino,
     tempoMaximoMinutos: perfil.tempoTreino,
-    exerciciosPermitidos: exerciciosSeguros
-      .filter((exercicio) => exercicio.equipamentos.every((item) => codigos.includes(item)))
-      .map(({ codigo }) => codigo),
-    literatura: fontes.map(({ titulo, autores, ano, tipo, resumo }) => ({
+    faixaDeExerciciosPorSessao: faixa,
+    cicloSolicitadoSemanas: duracaoSemanas,
+    estrategiasDePeriodizacaoPermitidas: ['linear', 'ondulatoria', 'autorregulada'],
+    catalogo: selecionarCatalogo(perfil),
+    memoriaDeTreinamento: memoria ? {
+      sessoesRecentes: memoria.sessoesRecentes,
+      aderencia: memoria.aderencia,
+      cargaRegistrada: memoria.cargaRegistrada,
+      mediaEsforco: memoria.mediaEsforco,
+      mediaRecuperacao: memoria.mediaRecuperacao,
+      movimentos: memoria.movimentos,
+    } : null,
+    literatura: fontes.map(({ titulo, autores, ano, doi, pmid, tipo, resumo }) => ({
       titulo,
       autores,
       ano,
+      doi,
+      pmid,
       tipo,
       resumo,
     })),
@@ -66,7 +124,12 @@ export class GeminiService implements GeradorModelo {
     return Boolean(ambiente().geminiApiKey)
   }
 
-  async gerar(perfil: PerfilTreino, fontes: FonteCientifica[]): Promise<ResultadoModelo> {
+  async gerar(
+    perfil: PerfilTreino,
+    fontes: FonteCientifica[],
+    duracaoSemanas: 4 | 8 | 12,
+    memoria: MemoriaTreino,
+  ): Promise<ResultadoModelo> {
     const config = ambiente()
     if (!this.configurado()) {
       throw new ServiceUnavailableException('A geração personalizada está indisponível até configurar a chave Gemini no backend.')
@@ -83,7 +146,7 @@ export class GeminiService implements GeradorModelo {
       })
       const resposta = await cliente.models.generateContent({
         model: config.geminiModel,
-        contents: JSON.stringify(construirContextoEntrada(perfil, fontes)),
+        contents: JSON.stringify(construirContextoEntrada(perfil, fontes, duracaoSemanas, memoria)),
         config: {
           systemInstruction: instrucoesSistema(),
           temperature: 0.2,
@@ -94,7 +157,7 @@ export class GeminiService implements GeradorModelo {
       })
 
       const texto = resposta.text
-      if (!texto || texto.length > 80_000) {
+      if (!texto || texto.length > 120_000) {
         throw new Error('Resposta do Gemini vazia ou acima do limite local.')
       }
 

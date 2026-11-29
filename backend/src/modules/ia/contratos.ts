@@ -1,4 +1,4 @@
-import type { ExercicioSeguro } from './exercicios-seguros'
+import type { ExercicioSeguro, GrupoMuscular } from './exercicios-seguros'
 
 export interface PerfilTreino {
   idade: number | null
@@ -28,21 +28,39 @@ export interface FonteCientifica {
 export interface DoseExercicio {
   codigo: string
   series: number
-  repeticoes: number | null
+  repeticoesMin: number | null
+  repeticoesMax: number | null
   duracaoSegundos: number | null
   descansoSegundos: number
+  rpeAlvo: number | null
+  rirAlvo: number | null
 }
 
 export interface DiaPlanoModelo {
   diaSemana: number
+  local: 'casa' | 'academia' | 'ar_livre'
   titulo: string
-  foco: 'corpo_inteiro' | 'superiores' | 'inferiores' | 'condicionamento' | 'mobilidade'
+  foco: string
+  gruposMusculares: GrupoMuscular[]
   estimativaMinutos: number
+  aquecimento: string
   exercicios: DoseExercicio[]
+}
+
+export interface FaseCiclo {
+  semanaInicial: number
+  semanaFinal: number
+  objetivo: string
+  estrategia: string
+  recuperacao: boolean
 }
 
 export interface PlanoModelo {
   nome: string
+  duracaoSemanas: 4 | 8 | 12
+  periodizacao: 'linear' | 'ondulatoria' | 'autorregulada'
+  objetivoCiclo: string
+  fases: FaseCiclo[]
   semana: DiaPlanoModelo[]
 }
 
@@ -57,10 +75,32 @@ export interface DiaPlanoPersistido extends DiaPlanoModelo {
   seguranca: string[]
 }
 
+export interface MemoriaTreino {
+  sessoesRecentes: number
+  aderencia: number | null
+  cargaRegistrada: boolean
+  mediaEsforco: number | null
+  mediaRecuperacao: number | null
+  alertasDor: number
+  movimentos: Array<{
+    codigo: string
+    mediasRepeticoes: number | null
+    maiorCargaKg: number | null
+    esforcoMedio: number | null
+    seriesConcluidas: number
+  }>
+}
+
 export interface PlanoPersistido {
   id: string
   nome: string
   objetivo: string
+  duracaoSemanas: 4 | 8 | 12
+  periodizacao: PlanoModelo['periodizacao']
+  objetivoCiclo: string
+  fases: FaseCiclo[]
+  semanaAtual: number | null
+  inicioCiclo: string | null
   dias: Array<{ treinoId: number; dia: DiaPlanoPersistido }>
   fontes: FonteCientifica[]
   fundamentacao: 'recuperada' | 'limitada'

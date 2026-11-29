@@ -3,12 +3,14 @@ const assert = require('node:assert/strict')
 const { spawn, spawnSync } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
 const { mkdtemp, readFile, rm } = require('node:fs/promises')
+const net = require('node:net')
 const { tmpdir } = require('node:os')
 const { basename, dirname, join, resolve } = require('node:path')
 const { criarAplicacao } = require('../dist/main')
 const { aguardar, conectar, criarContexto } = require('./chrome.cjs')
 
-const origem = 'http://localhost:5173'
+let origem = 'http://localhost:5173'
+let apiUrl = 'http://localhost:3000'
 const senha = 'Senha exclusiva do teste 2026!'
 const roteiro = {
   inicio: '.home-page',
@@ -18,8 +20,23 @@ const roteiro = {
   perfil: '.perfil-form',
 }
 
-async function iniciarFrontends(processos) {
-  const projetos = [['frontend-react', 5174], ['frontend-vue', 5175], ['shell', 5173]]
+async function alocarPorta() {
+  const servidor = net.createServer()
+  await new Promise((resolve, reject) => {
+    servidor.once('error', reject)
+    servidor.listen(0, '127.0.0.1', resolve)
+  })
+  const { port } = servidor.address()
+  await new Promise((resolve, reject) => servidor.close((erro) => erro ? reject(erro) : resolve()))
+  return port
+}
+
+async function iniciarFrontends(processos, portas) {
+  const projetos = [
+    ['frontend-react', portas.react],
+    ['frontend-vue', portas.vue],
+    ['shell', portas.shell],
+  ]
   for (const [projeto, porta] of projetos) {
     const url = 'http://localhost:' + porta
     const pontoDeEntrada = projeto === 'shell' ? '/' : '/remoteEntry.js'
@@ -32,7 +49,15 @@ async function iniciarFrontends(processos) {
       const vite = spawn(comando, argumentos, {
         cwd: pasta,
         // O plugin de federação é desativado quando o Vite herda NODE_ENV=test.
-        env: { ...process.env, NODE_ENV: 'development' },
+        env: {
+          ...process.env,
+          NODE_ENV: 'development',
+          TREINAAI_VITE_PORT: String(porta),
+          TREINAAI_VITE_ORIGIN: url,
+          VITE_API_URL: apiUrl,
+          TREINAAI_REACT_REMOTE_URL: 'http://localhost:' + portas.react + '/remoteEntry.js',
+          TREINAAI_VUE_REMOTE_URL: 'http://localhost:' + portas.vue + '/remoteEntry.js',
+        },
         windowsHide: true,
         stdio: ['ignore', 'ignore', 'pipe'],
       })
@@ -112,6 +137,15 @@ async function validarResponsividade(contexto) {
 }
 
 async function testar() {
+  const portas = {
+    api: await alocarPorta(),
+    react: await alocarPorta(),
+    vue: await alocarPorta(),
+    shell: await alocarPorta(),
+  }
+  apiUrl = 'http://localhost:' + portas.api
+  origem = 'http://localhost:' + portas.shell
+  process.env.CORS_ORIGINS = origem
   const app = await criarAplicacao()
   const processos = []
   const temporario = resolve(tmpdir())
@@ -119,8 +153,8 @@ async function testar() {
   let browser
 
   try {
-    await app.listen(3000, 'localhost')
-    await iniciarFrontends(processos)
+    await app.listen(portas.api, 'localhost')
+    await iniciarFrontends(processos, portas)
 
     const binario = process.env.CHROME_PATH || (process.platform === 'win32'
       ? 'C:/Program Files/Google/Chrome/Application/chrome.exe'
@@ -194,7 +228,7 @@ async function testar() {
       await confirmarAcao(segundo, '.progresso-sessao', '2 de 3')
       await segundo.clicar('.exercicio-card:nth-of-type(3) .exercicio-concluir')
       await confirmarAcao(segundo, '.progresso-sessao', '3 de 3')
-      await segundo.clicar('.treino-sessao .treina-stack > button')
+      await segundo.clicar('[data-testid="treino-finalizar"]')
       await segundo.elemento('.treino-concluido')
 
       etapa = 'relatórios e responsividade'
@@ -206,7 +240,7 @@ async function testar() {
       await validarResponsividade(primeiro)
 
       etapa = 'API indisponível durante sessão autenticada'
-      await primeiro.enviar('Network.setBlockedURLs', { urls: ['http://localhost:3000/graphql'] })
+      await primeiro.enviar('Network.setBlockedURLs', { urls: [apiUrl + '/graphql'] })
       await primeiro.abrir(origem + '/#/progresso')
       await primeiro.enviar('Page.reload')
       await confirmarAcao(primeiro, '.progresso-page [role=alert]', 'API indisponível')
@@ -222,9 +256,9 @@ async function testar() {
       await confirmarAcao(segundo, '.home-page h1', 'Conta de teste')
 
       etapa = 'entradas independentes dos microfrontends'
-      await primeiro.abrir('http://localhost:5174/')
+      await primeiro.abrir('http://localhost:' + portas.react + '/')
       await confirmarAcao(primeiro, '.treino-catalogo h1', 'Seus treinos')
-      await primeiro.abrir('http://localhost:5175/')
+      await primeiro.abrir('http://localhost:' + portas.vue + '/')
       await confirmarAcao(primeiro, '.progresso-page h1', 'Seu progresso')
       assert.deepEqual(erros, [])
       console.log('Chrome: autenticação, importação, Perfil, sessão entre contextos, recarga, indisponibilidade, navegação responsiva e entradas independentes passaram.')

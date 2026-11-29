@@ -25,6 +25,7 @@ function GerarPlanoCard({
   const [respostas, setRespostas] = useState(respostasVazias)
   const [confirmouLeitura, setConfirmouLeitura] = useState(false)
   const [consentimento, setConsentimento] = useState(false)
+  const [duracaoSemanas, setDuracaoSemanas] = useState(4)
   const estado = triagem?.dados
   const triagemLiberada = estado?.atualizada && estado?.liberada
   const triagemBloqueada = estado?.atualizada && estado?.respondida && !estado?.liberada
@@ -40,7 +41,10 @@ function GerarPlanoCard({
       await onResponderTriagem({ confirmouLeitura, ...respostas })
       return
     }
-    await onGerarPlano({ consentimentoDadosNaoIdentificaveis: consentimento })
+    await onGerarPlano({
+      consentimentoDadosNaoIdentificaveis: consentimento,
+      duracaoSemanas,
+    })
   }
 
   return (
@@ -107,6 +111,21 @@ function GerarPlanoCard({
               <ShieldCheck size={20} aria-hidden="true" />
               <p>A triagem identificou um sinal que exige avaliação profissional. A geração automática está bloqueada.</p>
             </div>
+          )}
+
+          {triagemLiberada && (
+            <label className="treina-field">
+              <span>Duração do ciclo</span>
+              <select
+                className="treina-input"
+                value={duracaoSemanas}
+                onChange={(evento) => setDuracaoSemanas(Number(evento.target.value))}
+              >
+                <option value={4}>4 semanas</option>
+                <option value={8}>8 semanas</option>
+                <option value={12}>12 semanas</option>
+              </select>
+            </label>
           )}
 
           {triagemLiberada && (

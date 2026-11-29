@@ -1,10 +1,19 @@
 
-import { BadRequestException, ConflictException, Injectable, Module, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException, Body, ConflictException, Controller, Injectable, Module,
+  NotFoundException, Param, ParseUUIDPipe, Post, UseGuards,
+} from '@nestjs/common'
 import type { PoolClient } from 'pg'
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger'
 import { Database } from '../../database/database'
+import { AuthGuard, UsuarioAtual } from '../auth/auth.guard'
 import { eventos, registrarEvento } from '../mensageria/outbox'
+import { cifrar } from '../perfil/cifra'
 import { buscarSessao, representarSessao } from './sessao.repository'
-import { AtualizarExerciciosInput, IniciarSessaoInput, SessaoInput } from './sessoes.dto'
+import {
+  AtualizarExerciciosInput, AvaliarSessaoInput, IniciarSessaoInput,
+  RegistrarDesempenhoInput, SessaoInput,
+} from './sessoes.dto'
 
 @Injectable()
 export class SessoesService {
@@ -83,6 +92,130 @@ export class SessoesService {
     })
   }
 
+  registrarDesempenho(usuario: string, dados: RegistrarDesempenhoInput) {
+    return this.db.transacao(async (cliente) => {
+      await this.bloquearUsuario(cliente, usuario)
+      const { rows: [sessao] } = await cliente.query<{
+        id: string
+        estado: string
+        versao_treino_id: string
+        revisao: number
+      }>(`
+        SELECT id, estado, versao_treino_id, revisao
+        FROM sessoes_treino
+        WHERE id = $1 AND usuario_id = $2
+        FOR UPDATE
+      `, [dados.sessaoId, usuario])
+      if (!sessao) throw new NotFoundException('Sessão não encontrada.')
+      if (sessao.estado !== 'ATIVA') throw new ConflictException('A sessão já foi encerrada.')
+
+      const { rows: [exercicio] } = await cliente.query<{
+        series: number
+        repeticoes: string
+        caracteristicas: { tipoExecucao?: string } | null
+      }>(`
+        SELECT series, repeticoes, caracteristicas
+        FROM treino_exercicios
+        WHERE versao_id = $1 AND posicao = $2
+      `, [sessao.versao_treino_id, dados.posicao])
+      if (!exercicio) throw new BadRequestException('Exercício fora da versão da sessão.')
+      if (dados.series.length === 0 || dados.series.length > exercicio.series) {
+        throw new BadRequestException('Informe somente séries prescritas para este exercício.')
+      }
+
+      const indices = dados.series.map((serie) => serie.numero)
+      if (new Set(indices).size !== indices.length || indices.some((numero) => numero > exercicio.series)) {
+        throw new BadRequestException('Os números de série devem ser únicos e respeitar a quantidade prescrita.')
+      }
+      const execucaoPorDuracao = exercicio.caracteristicas?.tipoExecucao === 'duracao'
+      if (dados.series.some((serie) => (
+        execucaoPorDuracao
+          ? serie.repeticoesRealizadas !== undefined && serie.repeticoesRealizadas !== null
+          : serie.duracaoRealizadaSegundos !== undefined && serie.duracaoRealizadaSegundos !== null
+      ))) {
+        throw new BadRequestException('O registro informado não corresponde ao tipo de execução do exercício.')
+      }
+      const repeticoesPrescritas = exercicio.caracteristicas?.tipoExecucao === 'repeticoes'
+        ? [...exercicio.repeticoes.matchAll(/\d+/g)]
+          .map(([valor]) => Number(valor))
+          .at(-1) ?? null
+        : null
+
+      for (const serie of dados.series) {
+        if (serie.rpe !== undefined && serie.rir !== undefined) {
+          throw new BadRequestException('Registre RPE ou RIR, não os dois na mesma série.')
+        }
+
+        await cliente.query(`
+          INSERT INTO desempenho_series (
+            usuario_id, sessao_id, versao_treino_id, posicao, numero_serie,
+          repeticoes_prescritas, repeticoes_realizadas, carga_kg,
+          duracao_realizada_segundos, rpe, rir,
+            dificuldade, concluida, dor
+          )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+          ON CONFLICT (sessao_id, posicao, numero_serie) DO UPDATE SET
+            repeticoes_prescritas = EXCLUDED.repeticoes_prescritas,
+            repeticoes_realizadas = EXCLUDED.repeticoes_realizadas,
+            carga_kg = EXCLUDED.carga_kg,
+            duracao_realizada_segundos = EXCLUDED.duracao_realizada_segundos,
+            rpe = EXCLUDED.rpe,
+            rir = EXCLUDED.rir,
+            dificuldade = EXCLUDED.dificuldade,
+            concluida = EXCLUDED.concluida,
+            dor = EXCLUDED.dor,
+            registrado_em = now()
+        `, [
+          usuario,
+          sessao.id,
+          sessao.versao_treino_id,
+          dados.posicao,
+          serie.numero,
+          repeticoesPrescritas,
+          serie.repeticoesRealizadas ?? null,
+          serie.cargaKg ?? null,
+          serie.duracaoRealizadaSegundos ?? null,
+          serie.rpe ?? null,
+          serie.rir ?? null,
+          serie.dificuldade ?? null,
+          serie.concluida,
+          serie.dor,
+        ])
+      }
+
+      await registrarEvento(cliente, usuario, eventos.sessaoAtualizada, sessao.id, sessao.revisao + 1)
+      return { gravadas: dados.series.length }
+    })
+  }
+
+  avaliar(usuario: string, dados: AvaliarSessaoInput) {
+    return this.db.transacao(async (cliente) => {
+      await this.bloquearUsuario(cliente, usuario)
+      const { rows: [sessao] } = await cliente.query<{ id: string; estado: string }>(`
+        SELECT id, estado FROM sessoes_treino WHERE id = $1 AND usuario_id = $2 FOR UPDATE
+      `, [dados.sessaoId, usuario])
+      if (!sessao) throw new NotFoundException('Sessão não encontrada.')
+      if (sessao.estado === 'DESCARTADA') throw new ConflictException('Uma sessão descartada não pode ser avaliada.')
+
+      const desconforto = dados.desconforto?.trim()
+      const cifrado = desconforto ? cifrar(desconforto, usuario) : null
+      await cliente.query(`
+        INSERT INTO avaliacao_sessoes (
+          sessao_id, usuario_id, avaliacao, recuperacao, dor, desconforto_cifrado
+        )
+        VALUES ($1, $2, $3, $4, $5, $6)
+        ON CONFLICT (sessao_id) DO UPDATE SET
+          avaliacao = EXCLUDED.avaliacao,
+          recuperacao = EXCLUDED.recuperacao,
+          dor = EXCLUDED.dor,
+          desconforto_cifrado = EXCLUDED.desconforto_cifrado,
+          criado_em = now()
+      `, [sessao.id, usuario, dados.avaliacao ?? null, dados.recuperacao ?? null, dados.dor, cifrado])
+
+      return { salvo: true }
+    })
+  }
+
   encerrar(usuario: string, dados: SessaoInput, estado: 'CONCLUIDA' | 'DESCARTADA') {
     return this.db.transacao(async (cliente) => {
       await this.bloquearUsuario(cliente, usuario)
@@ -112,5 +245,39 @@ export class SessoesService {
   }
 }
 
-@Module({ providers: [SessoesService], exports: [SessoesService] })
+@Controller('api/v1/sessoes/me')
+@ApiTags('Desempenho de sessões')
+@ApiBearerAuth()
+@UseGuards(AuthGuard)
+class DesempenhoSessaoController {
+  constructor(private readonly sessoes: SessoesService) {}
+
+  @Post(':sessaoId/desempenho')
+  @ApiOperation({ summary: 'Registrar séries realizadas sem alterar sessões históricas' })
+  @ApiBody({ type: RegistrarDesempenhoInput })
+  registrar(
+    @UsuarioAtual() usuario: string,
+    @Param('sessaoId', ParseUUIDPipe) sessaoId: string,
+    @Body() dados: RegistrarDesempenhoInput,
+  ) {
+    return this.sessoes.registrarDesempenho(usuario, { ...dados, sessaoId })
+  }
+
+  @Post(':sessaoId/avaliacao')
+  @ApiOperation({ summary: 'Registrar percepção da sessão e recuperação; texto livre é cifrado' })
+  @ApiBody({ type: AvaliarSessaoInput })
+  avaliar(
+    @UsuarioAtual() usuario: string,
+    @Param('sessaoId', ParseUUIDPipe) sessaoId: string,
+    @Body() dados: AvaliarSessaoInput,
+  ) {
+    return this.sessoes.avaliar(usuario, { ...dados, sessaoId })
+  }
+}
+
+@Module({
+  providers: [SessoesService],
+  controllers: [DesempenhoSessaoController],
+  exports: [SessoesService],
+})
 export class SessoesModule {}

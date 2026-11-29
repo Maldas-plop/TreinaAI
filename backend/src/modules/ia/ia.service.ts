@@ -10,12 +10,13 @@ import { ambiente } from '../../config/ambiente'
 import { Database } from '../../database/database'
 import { decifrar, cifrar } from '../perfil/cifra'
 import { PerfilService } from '../perfil/perfil.service'
-import type { FonteCientifica, PerfilTreino, PlanoPersistido } from './contratos'
+import type { FonteCientifica, MemoriaTreino, PerfilTreino, PlanoPersistido } from './contratos'
 import { exerciciosSeguros, porCodigo } from './exercicios-seguros'
 import { GERADOR_MODELO, type GeradorModelo } from './gemini.service'
 import { LiteraturaService } from './literatura.service'
 import { validarPlano } from './plano-schema'
 import type { GerarPlanoDto, TriagemDto } from './ia.dto'
+import { CiclosService } from './ciclos.service'
 
 interface LinhaTriagem {
   versao_perfil: number
@@ -26,6 +27,7 @@ interface LinhaPlano {
   id: string
   dados: Omit<PlanoPersistido, 'id' | 'criadoEm'>
   criado_em: Date
+  inicio_ciclo: Date | null
 }
 
 const respostaSeguranca = {
@@ -62,7 +64,9 @@ function persistirExercicio(
   dose: Omit<PlanoPersistido['dias'][number]['dia']['exercicios'][number], 'repeticoesTexto'>,
 ) {
   const repeticoesTexto = dose.duracaoSegundos === null
-    ? String(dose.repeticoes)
+    ? dose.repeticoesMin === dose.repeticoesMax
+      ? String(dose.repeticoesMin)
+      : dose.repeticoesMin + ' a ' + dose.repeticoesMax
     : dose.duracaoSegundos + ' segundos'
   return {
     ...dose,
@@ -78,6 +82,7 @@ export class IaService {
     private readonly db: Database,
     private readonly perfilService: PerfilService,
     private readonly literatura: LiteraturaService,
+    private readonly ciclos: CiclosService,
     @Inject(GERADOR_MODELO) private readonly gerador: GeradorModelo,
   ) {}
 
@@ -202,14 +207,24 @@ export class IaService {
     }
 
     this.limitarGeracoes(usuarioId)
+    const duracaoSemanas = pedido.duracaoSemanas ?? 4
+    const memoria = await this.ciclos.memoria(usuarioId)
     const fontes = await this.literatura.pesquisar(perfil)
     if (fontes.length === 0) {
       throw new ServiceUnavailableException('Não foram encontradas fontes científicas com resumo disponível. O treino não foi gerado.')
     }
 
-    const resultado = await this.gerador.gerar(perfil, fontes)
-    const plano = validarPlano(resultado.plano, perfil)
-    return this.persistir(usuarioId, perfil, plano, fontes, resultado.tokensEntrada, resultado.tokensSaida)
+    const resultado = await this.gerador.gerar(perfil, fontes, duracaoSemanas, memoria)
+    const plano = validarPlano(resultado.plano, perfil, duracaoSemanas)
+    return this.persistir(
+      usuarioId,
+      perfil,
+      plano,
+      fontes,
+      memoria,
+      resultado.tokensEntrada,
+      resultado.tokensSaida,
+    )
   }
 
   private async persistir(
@@ -217,6 +232,7 @@ export class IaService {
     perfil: PerfilTreino,
     plano: ReturnType<typeof validarPlano>,
     fontes: FonteCientifica[],
+    memoria: MemoriaTreino,
     tokensEntrada: number | null,
     tokensSaida: number | null,
   ): Promise<PlanoPersistido> {
@@ -227,17 +243,36 @@ export class IaService {
 
     return this.db.transacao(async (cliente) => {
       const dados = {
+        nome: plano.nome,
+        objetivo: perfil.objetivo,
+        duracaoSemanas: plano.duracaoSemanas,
+        periodizacao: plano.periodizacao,
+        objetivoCiclo: plano.objetivoCiclo,
+        fases: plano.fases,
+        semanaModelo: plano.semana,
+        memoriaInicial: {
+          sessoesRecentes: memoria.sessoesRecentes,
+          aderencia: memoria.aderencia,
+          mediaEsforco: memoria.mediaEsforco,
+          mediaRecuperacao: memoria.mediaRecuperacao,
+          cargaRegistrada: memoria.cargaRegistrada,
+        },
         semana: plano.semana,
         fontes,
         fundamentacao,
         mensagemFundamentacao,
       }
-      const { rows: [novoPlano] } = await cliente.query<{ id: string; criado_em: Date }>(`
+      const { rows: [novoPlano] } = await cliente.query<{
+        id: string
+        criado_em: Date
+        inicio_ciclo: Date
+      }>(`
         INSERT INTO planos_personalizados (
-          usuario_id, nome, objetivo, modelo, tokens_entrada, tokens_saida, versao_perfil, dados
+          usuario_id, nome, objetivo, modelo, tokens_entrada, tokens_saida, versao_perfil,
+          dados, duracao_semanas, periodizacao, inicio_ciclo
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        RETURNING id, criado_em
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())
+        RETURNING id, criado_em, inicio_ciclo
       `, [
         usuarioId,
         plano.nome,
@@ -247,24 +282,39 @@ export class IaService {
         tokensSaida,
         perfil.versao,
         JSON.stringify(dados),
+        plano.duracaoSemanas,
+        plano.periodizacao,
       ])
 
       const dias: PlanoPersistido['dias'] = []
       for (const dia of plano.semana) {
         const { rows: [treino] } = await cliente.query<{ id: number }>(`
           INSERT INTO treinos (
-            nome, categoria, descricao, nivel, estimativa_minutos, usuario_id, plano_ia_id
+            nome, categoria, descricao, nivel, estimativa_minutos, usuario_id,
+            plano_ia_id, local_treino
           )
-          VALUES ($1, 'PERSONALIZADO', $2, $3, $4, $5, $6)
+          VALUES ($1, 'PERSONALIZADO', $2, $3, $4, $5, $6, $7)
           RETURNING id
-        `, [dia.titulo, plano.nome, perfil.nivel, dia.estimativaMinutos, usuarioId, novoPlano.id])
+        `, [
+          dia.titulo,
+          plano.nome,
+          perfil.nivel,
+          dia.estimativaMinutos,
+          usuarioId,
+          novoPlano.id,
+          dia.local,
+        ])
 
         const versaoId = treino.id + ':1'
         const dadosDia = {
           planoId: novoPlano.id,
           diaSemana: dia.diaSemana,
           foco: dia.foco,
-          aquecimento: 'Faça de cinco a oito minutos de movimento leve e confortável antes da sessão.',
+          gruposMusculares: dia.gruposMusculares,
+          local: dia.local,
+          aquecimento: dia.aquecimento,
+          duracaoSemanas: plano.duracaoSemanas,
+          semanaModelo: true,
           seguranca: [
             'Mantenha esforço confortável e interrompa se sentir dor, tontura ou mal-estar.',
             'Use amplitude controlada e ajuste a carga para conseguir manter a técnica.',
@@ -284,7 +334,9 @@ export class IaService {
           const dose = dia.exercicios[posicao]
           const seguro = porCodigo.get(dose.codigo)!
           const repeticoesTexto = dose.duracaoSegundos === null
-            ? String(dose.repeticoes)
+            ? dose.repeticoesMin === dose.repeticoesMax
+              ? String(dose.repeticoesMin)
+              : dose.repeticoesMin + ' a ' + dose.repeticoesMax
             : dose.duracaoSegundos + ' segundos'
           const { rows: [exercicio] } = await cliente.query<{ id: number }>(`
             INSERT INTO exercicios (nome) VALUES ($1)
@@ -293,9 +345,10 @@ export class IaService {
           `, [seguro.nome])
           await cliente.query(`
             INSERT INTO treino_exercicios (
-              versao_id, posicao, exercicio_id, series, repeticoes, descanso, instrucoes, equipamentos
+              versao_id, posicao, exercicio_id, series, repeticoes, descanso,
+              instrucoes, equipamentos, caracteristicas
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
           `, [
             versaoId,
             posicao,
@@ -305,8 +358,16 @@ export class IaService {
             dose.descansoSegundos + ' segundos',
             seguro.instrucoes,
             seguro.equipamentos,
+            JSON.stringify({
+              ...seguro,
+              dose,
+            }),
           ])
-          exercicios.push(persistirExercicio({ ...seguro, ...dose, posicao }))
+          exercicios.push(persistirExercicio({
+            ...seguro,
+            ...dose,
+            posicao,
+          }))
         }
         dias.push({
           treinoId: treino.id,
@@ -323,11 +384,17 @@ export class IaService {
         id: novoPlano.id,
         nome: plano.nome,
         objetivo: perfil.objetivo!,
+        duracaoSemanas: plano.duracaoSemanas,
+        periodizacao: plano.periodizacao,
+        objetivoCiclo: plano.objetivoCiclo,
+        fases: plano.fases,
+        semanaAtual: 1,
         dias,
         fontes,
         fundamentacao,
         mensagemFundamentacao,
         criadoEm: novoPlano.criado_em.toISOString(),
+        inicioCiclo: novoPlano.inicio_ciclo.toISOString(),
       }
       await cliente.query('UPDATE planos_personalizados SET dados = $2 WHERE id = $1', [
         novoPlano.id,
@@ -339,16 +406,26 @@ export class IaService {
 
   async listar(usuarioId: string) {
     const { rows } = await this.db.query<LinhaPlano>(`
-      SELECT id, dados, criado_em
+      SELECT id, dados, criado_em, inicio_ciclo
       FROM planos_personalizados
       WHERE usuario_id = $1
       ORDER BY criado_em DESC
       LIMIT 20
     `, [usuarioId])
-    return rows.map((item) => ({
-      id: item.id,
-      ...item.dados,
-      criadoEm: item.criado_em.toISOString(),
-    }))
+    return rows.map((item) => {
+      const plano = item.dados as Omit<PlanoPersistido, 'id' | 'criadoEm'>
+      const inicio = item.inicio_ciclo ?? item.criado_em
+      const semanaAtual = plano.duracaoSemanas
+        ? Math.min(plano.duracaoSemanas, Math.max(1,
+          Math.floor((Date.now() - inicio.getTime()) / (7 * 24 * 60 * 60 * 1000)) + 1))
+        : null
+      return {
+        id: item.id,
+        ...plano,
+        semanaAtual,
+        criadoEm: item.criado_em.toISOString(),
+        inicioCiclo: item.inicio_ciclo?.toISOString() ?? null,
+      }
+    })
   }
 }

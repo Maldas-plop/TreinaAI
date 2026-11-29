@@ -78,7 +78,9 @@ export function criarCliente(baseUrl, conectar) {
         credentials: cookie ? 'include' : 'omit',
         headers: dados === undefined ? headers : { ...headers, 'Content-Type': 'application/json' },
         body: dados === undefined ? undefined : JSON.stringify(dados),
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(
+          caminho === '/api/v1/ia/treinos' && metodo === 'POST' ? 120_000 : 10_000,
+        ),
       })
     } catch {
       publicar({ rede: false })
@@ -340,5 +342,15 @@ export function criarCliente(baseUrl, conectar) {
     salvarTriagemIa: mutacao((dados) => rest('ia/triagem', { metodo: 'POST', dados })),
     gerarPlano: mutacao((dados) => rest('ia/treinos', { metodo: 'POST', dados })),
     planosPersonalizados: () => rest('ia/treinos'),
+    progressoCiclo: (id) => rest('ia/treinos/' + encodeURIComponent(id) + '/progresso'),
+    relatorioCiclo: (id) => rest('ia/treinos/' + encodeURIComponent(id) + '/relatorio'),
+    registrarDesempenho: (sessaoId, dados) => rest(
+      'sessoes/me/' + encodeURIComponent(sessaoId) + '/desempenho',
+      { metodo: 'POST', dados },
+    ),
+    avaliarSessao: (sessaoId, dados) => rest(
+      'sessoes/me/' + encodeURIComponent(sessaoId) + '/avaliacao',
+      { metodo: 'POST', dados },
+    ),
   }
 }

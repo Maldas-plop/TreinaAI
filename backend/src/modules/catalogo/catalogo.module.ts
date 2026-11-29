@@ -10,9 +10,13 @@ export class CatalogoService {
     const { rows } = await this.db.query(`
       SELECT t.id, t.nome, t.categoria, t.descricao, t.nivel,
         t.estimativa_minutos AS "estimativaMinutos", v.id AS "versaoId",
+        t.local_treino AS local,
         t.usuario_id IS NOT NULL AS personalizado,
         (v.metadados->>'diaSemana')::integer AS "diaSemana",
         v.metadados->>'foco' AS foco,
+        COALESCE(v.metadados->'gruposMusculares', '[]'::jsonb) AS "gruposMusculares",
+        (v.metadados->>'duracaoSemanas')::integer AS "duracaoSemanas",
+        v.metadados->>'planoId' AS "planoId",
         COALESCE(v.metadados->'fontes', '[]'::jsonb) AS fontes,
         v.metadados->>'aquecimento' AS aquecimento,
         COALESCE(v.metadados->'seguranca', '[]'::jsonb) AS seguranca,
@@ -28,7 +32,18 @@ export class CatalogoService {
         SELECT json_agg(json_build_object(
           'posicao', x.posicao, 'nome', e.nome, 'series', x.series,
           'repeticoes', x.repeticoes, 'descanso', x.descanso,
-          'instrucoes', x.instrucoes, 'equipamentos', x.equipamentos
+          'instrucoes', x.instrucoes, 'equipamentos', x.equipamentos,
+          'grupoPrincipal', x.caracteristicas->>'grupoPrincipal',
+          'gruposSecundarios', COALESCE(x.caracteristicas->'gruposSecundarios', '[]'::jsonb),
+          'padrao', x.caracteristicas->>'padrao',
+          'modalidade', x.caracteristicas->>'modalidade',
+          'tipoExecucao', x.caracteristicas->>'tipoExecucao',
+          'preventivas', x.caracteristicas->>'preventivas',
+          'repeticoesMin', x.caracteristicas->'dose'->'repeticoesMin',
+          'repeticoesMax', x.caracteristicas->'dose'->'repeticoesMax',
+          'duracaoSegundos', x.caracteristicas->'dose'->'duracaoSegundos',
+          'rpeAlvo', x.caracteristicas->'dose'->'rpeAlvo',
+          'rirAlvo', x.caracteristicas->'dose'->'rirAlvo'
         ) ORDER BY x.posicao) AS exercicios
         FROM treino_exercicios x JOIN exercicios e ON e.id = x.exercicio_id
         WHERE x.versao_id = v.id

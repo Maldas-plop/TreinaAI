@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
-import { Equals, IsBoolean } from 'class-validator'
+import { Equals, IsBoolean, IsIn, IsOptional } from 'class-validator'
 
 export class TriagemDto {
   @ApiProperty({ example: true, description: 'Confirma que a triagem preventiva foi lida.' })
@@ -35,4 +35,9 @@ export class GerarPlanoDto {
   @ApiProperty({ example: true, description: 'Consentimento explícito para enviar preferências não identificáveis ao Gemini.' })
   @Equals(true)
   consentimentoDadosNaoIdentificaveis!: true
+
+  @ApiProperty({ example: 8, enum: [4, 8, 12], required: false })
+  @IsOptional()
+  @IsIn([4, 8, 12])
+  duracaoSemanas?: 4 | 8 | 12
 }

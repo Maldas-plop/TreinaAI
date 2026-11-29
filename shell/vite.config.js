@@ -1,5 +1,6 @@
 
 import { fileURLToPath } from 'node:url'
+import { env } from 'node:process'
 import react from '@vitejs/plugin-react'
 import { federation } from '@module-federation/vite'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
@@ -17,13 +18,13 @@ export default defineConfig({
         frontend_react: {
           type: 'module',
           name: 'frontend_react',
-          entry: 'http://localhost:5174/remoteEntry.js',
+          entry: env.TREINAAI_REACT_REMOTE_URL || 'http://localhost:5174/remoteEntry.js',
           shareScope: 'default',
         },
         frontend_vue: {
           type: 'module',
           name: 'frontend_vue',
-          entry: 'http://localhost:5175/remoteEntry.js',
+          entry: env.TREINAAI_VUE_REMOTE_URL || 'http://localhost:5175/remoteEntry.js',
           shareScope: 'default',
         },
       },
@@ -40,7 +41,7 @@ export default defineConfig({
     exclude: ['frontend_react/App', 'frontend_vue/mount'],
   },
   server: {
-    port: 5173,
+    port: Number(env.TREINAAI_VITE_PORT || 5173),
     strictPort: true,
     fs: {
       allow: [

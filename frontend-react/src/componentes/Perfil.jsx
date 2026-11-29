@@ -6,8 +6,41 @@ import { lerPerfil, salvarPerfil } from '../../../shared/training/storage.js'
 
 const nenhumEquipamento = 'Nenhum (peso corporal)'
 const opcoesEquipamento = [
-  nenhumEquipamento, 'Halteres', 'Elásticos', 'Colchonete', 'Barra fixa', 'Aparelhos de academia',
+  nenhumEquipamento,
+  'Halteres',
+  'Elásticos',
+  'Colchonete',
+  'Barra fixa',
+  'Cadeira firme',
+  'Aparelhos de academia',
+  'Barra olímpica',
+  'Anilhas',
+  'Banco de musculação',
+  'Polias e cabos',
+  'Equipamento cardiovascular',
 ]
+
+const equipamentosDeAcademia = new Set([
+  'Aparelhos de academia',
+  'Barra olímpica',
+  'Anilhas',
+  'Banco de musculação',
+  'Polias e cabos',
+  'Equipamento cardiovascular',
+])
+
+function equipamentosPorLocal(local) {
+  if (local === 'academia') return opcoesEquipamento
+  if (local === 'ar_livre') {
+    return opcoesEquipamento.filter((item) => (
+      !equipamentosDeAcademia.has(item) || item === 'Barra fixa'
+    ))
+  }
+  if (local === 'casa') {
+    return opcoesEquipamento.filter((item) => !equipamentosDeAcademia.has(item))
+  }
+  return opcoesEquipamento
+}
 
 const secoes = [
   {
@@ -42,6 +75,7 @@ const secoes = [
         id: 'localTreino', rotulo: 'Local de treino', opcoes: [
           ['casa', 'Em casa'],
           ['academia', 'Na academia'],
+          ['ar_livre', 'Ao ar livre'],
           ['ambos', 'Nos dois lugares'],
         ],
       },
@@ -136,6 +170,7 @@ function Perfil({ api, inicial, etagInicial, onRecarregar }) {
   const [etag, setEtag] = useState(etagInicial)
   const [salvando, setSalvando] = useState(false)
   const erros = validarPerfil(perfil)
+  const equipamentosDisponiveis = equipamentosPorLocal(perfil.localTreino)
   const erroInicial = leituraInicial.erro && !feedback
 
   function persistir(dados, mensagem) {
@@ -241,7 +276,7 @@ function Perfil({ api, inicial, etagInicial, onRecarregar }) {
         <fieldset className="treina-card perfil-equipamentos">
           <legend>Equipamentos disponíveis</legend>
           <div className="treina-grid">
-            {opcoesEquipamento.map((equipamento) => (
+            {equipamentosDisponiveis.map((equipamento) => (
               <label className="treina-choice" key={equipamento}>
                 <input
                   type="checkbox"

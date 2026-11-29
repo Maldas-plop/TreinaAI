@@ -26,10 +26,21 @@ function TreinosConta({ api }) {
 
     async function carregar() {
       try {
-        const [treinos, sessao] = await Promise.all([api.treinos(), api.sessaoAtiva()])
+        const [treinos, sessao, planos] = await Promise.all([
+          api.treinos(),
+          api.sessaoAtiva(),
+          api.planosPersonalizados(),
+        ])
         const treinoAtivo = sessao ? await api.treino(sessao.treinoId, sessao.versaoTreinoId) : null
+        const ciclos = await Promise.all((planos.dados ?? []).map(async (plano) => {
+          try {
+            return [plano.id, await api.progressoCiclo(plano.id)]
+          } catch {
+            return [plano.id, null]
+          }
+        }))
         if (ativo) {
-          setDados({ treinos, sessao, treinoAtivo })
+          setDados({ treinos, sessao, treinoAtivo, planos: planos.dados ?? [], ciclos: Object.fromEntries(ciclos) })
         }
       } catch (falha) {
         if (ativo) setErro(falha.message)
@@ -40,7 +51,7 @@ function TreinosConta({ api }) {
 
     api.estadoIa()
       .then((resultado) => {
-        if (ativo) setEstadoIa(resultado.dados)
+        if (ativo) setEstadoIa(resultado)
       })
       .catch((falha) => {
         if (ativo) setErroIa(falha.message)
@@ -128,8 +139,13 @@ function TreinosConta({ api }) {
     })
   }
 
-  function finalizar() {
+  function registrarDesempenho(posicao, series) {
+    return executar(() => api.registrarDesempenho(dados.sessao.id, { posicao, series }))
+  }
+
+  function finalizar(avaliacao) {
     return executar(async () => {
+      await api.avaliarSessao(dados.sessao.id, avaliacao)
       const sessao = await api.concluir(referencia())
       idInicio.current = null
       setResumo(sessaoParaTela(sessao))
@@ -165,6 +181,7 @@ function TreinosConta({ api }) {
   if (!dados.sessao || !dados.treinoAtivo || catalogo) {
     return (
       <ListaTreinos treinos={dados.treinos} treinoAtivo={dados.treinoAtivo}
+        planos={dados.planos} ciclos={dados.ciclos}
         erro={erro} onIniciar={iniciar} onDescartar={descartar} ocupado={salvando}
         estadoIa={estadoIa} triagem={triagem} gerandoPlano={gerandoPlano}
         erroIa={erroIa} sucessoIa={sucessoIa}
@@ -182,6 +199,7 @@ function TreinosConta({ api }) {
       erro={erro}
       onVoltar={() => setCatalogo(true)}
       onAlternar={alternar}
+      onRegistrarDesempenho={registrarDesempenho}
       onFinalizar={finalizar}
     />
   )

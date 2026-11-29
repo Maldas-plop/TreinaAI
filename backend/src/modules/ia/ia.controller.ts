@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Module, Post, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common'
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger'
 import { Throttle } from '@nestjs/throttler'
 import { AuthGuard, UsuarioAtual } from '../auth/auth.guard'
 import { PerfilModule } from '../perfil/perfil.module'
 import { GERADOR_MODELO, GeminiService } from './gemini.service'
+import { CiclosService } from './ciclos.service'
 import { GerarPlanoDto, TriagemDto } from './ia.dto'
 import { IaService } from './ia.service'
 import { LiteraturaService } from './literatura.service'
@@ -13,7 +14,7 @@ import { LiteraturaService } from './literatura.service'
 @ApiBearerAuth()
 @UseGuards(AuthGuard)
 export class IaController {
-  constructor(private readonly ia: IaService) {}
+  constructor(private readonly ia: IaService, private readonly ciclos: CiclosService) {}
 
   @Get('status')
   @ApiOperation({ summary: 'Consultar a configuração do provedor sem expor credenciais' })
@@ -46,6 +47,18 @@ export class IaController {
     return this.ia.listar(usuarioId)
   }
 
+  @Get('treinos/:id/progresso')
+  @ApiOperation({ summary: 'Consultar a semana atual, adesão e fase do ciclo' })
+  progresso(@UsuarioAtual() usuarioId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.ciclos.progresso(usuarioId, id)
+  }
+
+  @Get('treinos/:id/relatorio')
+  @ApiOperation({ summary: 'Consultar conclusão do ciclo e recomendações determinísticas de evolução' })
+  relatorio(@UsuarioAtual() usuarioId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.ciclos.relatorio(usuarioId, id)
+  }
+
   @Post('treinos')
   @Throttle({ default: { ttl: 60_000, limit: 3 } })
   @ApiOperation({ summary: 'Gerar e persistir um plano personalizado com contexto Europe PMC' })
@@ -64,6 +77,7 @@ export class IaController {
   controllers: [IaController],
   providers: [
     IaService,
+    CiclosService,
     LiteraturaService,
     GeminiService,
     { provide: GERADOR_MODELO, useExisting: GeminiService },

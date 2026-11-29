@@ -12,6 +12,8 @@ MVP gratuito de atividade física geral com cinco páginas, modo local e autenti
 - PostgreSQL é fonte persistente. REST atende autenticação, usuário, perfil, IA e importação; GraphQL atende catálogo, sessões, histórico e métricas; Socket.IO envia eventos; RabbitMQ recebe outbox quando disponível.
 - `shared/design-system/`, `shared/api/` e `shared/training/` concentram estilos, cliente e contratos locais compartilhados.
 
+O motor de personalização mantém catálogo tipado, planejamento por ciclos de 4/8/12 semanas, registro opcional de desempenho por série e relatórios de evolução. Veja `docs/motor-personalizacao.md` para regras, migrações, rotas e limitações. Migrações novas são aditivas e devem ser executadas explicitamente no banco exclusivo TreinaAí.
+
 ## Pré-requisitos e instalação
 
 Use Node.js 26 (ou 24.12+) e npm, conforme os `engines` e lockfiles. Chrome/Chromium é necessário ao teste browser. Docker Compose é opcional; não é requisito para rodar testes do banco efêmero.
@@ -92,7 +94,7 @@ O mapeamento não ocupa a porta nativa `5432`; o PostgreSQL do Compose fica na r
 
 ## Contratos
 
-- REST/OpenAPI: `/api/status`, `/api/ready`, `/api/v1/auth/*`, `/api/v1/usuarios/me`, `/api/v1/perfil/me`, `/api/v1/importacoes/locais*`, `/api/v1/ia/*`.
+- REST/OpenAPI: `/api/status`, `/api/ready`, `/api/v1/auth/*`, `/api/v1/usuarios/me`, `/api/v1/perfil/me`, `/api/v1/importacoes/locais*`, `/api/v1/ia/*`, `/api/v1/sessoes/me/:sessaoId/desempenho` e `/api/v1/sessoes/me/:sessaoId/avaliacao`.
 - Swagger em desenvolvimento: `http://localhost:3000/docs`; OpenAPI JSON `/docs/openapi.json`.
 - GraphQL: `http://localhost:3000/graphql`; SDL em `backend/src/schema.graphql`.
 - Socket.IO: `http://localhost:3000/realtime`; eventos `sessao.atualizada`, `sessao.concluida`, `perfil.atualizado`, `importacao.concluida`.

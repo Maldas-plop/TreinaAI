@@ -19,10 +19,27 @@ const props = defineProps({
 })
 
 const diasSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
-const remoto = consultaConta(props.api, async () => semanaParaTela(await props.api.progresso(fusoAtual())))
-const resumo = computed(() => remoto.dados.value ?? resumirSemana(props.dados.historico, props.dados.agora))
-const meta = computed(() => remoto.dados.value?.meta ?? metaSemanal(props.dados.perfil))
-const percentual = computed(() => remoto.dados.value?.percentual ?? percentualDaMeta(resumo.value.sessoes, meta.value))
+const remoto = consultaConta(props.api, async () => {
+  const semana = semanaParaTela(await props.api.progresso(fusoAtual()))
+  let planos = []
+  try {
+    const resposta = await props.api.planosPersonalizados()
+    planos = resposta.dados ?? []
+  } catch {
+    // A métrica semanal continua útil mesmo se a consulta de ciclos falhar.
+  }
+  const ciclos = await Promise.all(planos.map(async (plano) => {
+    try {
+      return await props.api.progressoCiclo(plano.id)
+    } catch {
+      return null
+    }
+  }))
+  return { semana, ciclos: ciclos.filter(Boolean) }
+})
+const resumo = computed(() => remoto.dados.value?.semana ?? resumirSemana(props.dados.historico, props.dados.agora))
+const meta = computed(() => remoto.dados.value?.semana.meta ?? metaSemanal(props.dados.perfil))
+const percentual = computed(() => remoto.dados.value?.semana.percentual ?? percentualDaMeta(resumo.value.sessoes, meta.value))
 const falha = computed(() => props.api ? remoto.erro.value : props.dados.erro && 'Não foi possível ler o histórico salvo neste navegador.')
 const aguardando = computed(() => props.api && !remoto.dados.value)
 const maiorDuracao = computed(() => Math.max(1 / 60, ...resumo.value.dias.map((dia) => dia.minutos)))
@@ -85,6 +102,23 @@ function rotulo(dia) {
         />
         <p v-if="!resumo.sessoes" class="treina-empty">Nenhum treino concluído nesta semana.</p>
         <p v-else class="treina-muted">{{ resumo.sessoes }} de {{ meta }} treinos planejados.</p>
+      </section>
+
+      <section v-if="remoto.dados?.ciclos?.length" class="treina-stack" aria-labelledby="ciclos-progresso-titulo">
+        <h2 id="ciclos-progresso-titulo" class="treina-card-title">Ciclos em andamento</h2>
+        <article v-for="ciclo in remoto.dados.ciclos" :key="ciclo.id" class="treina-card">
+          <div class="treina-row treina-row--between">
+            <h3 class="treina-card-title">{{ ciclo.nome }}</h3>
+            <span v-if="ciclo.semanaAtual">Semana {{ ciclo.semanaAtual }} de {{ ciclo.duracaoSemanas }}</span>
+          </div>
+          <p class="treina-muted">
+            {{ ciclo.sessoesRealizadas }} sessões concluídas
+            <span v-if="ciclo.sessoesPlanejadas !== null"> de {{ ciclo.sessoesPlanejadas }} previstas no ciclo</span>
+          </p>
+          <progress v-if="ciclo.percentualAdesao !== null" class="treina-progress"
+            :value="ciclo.percentualAdesao" max="100" :aria-label="`Adesão ao ciclo ${ciclo.nome}`" />
+          <small v-if="ciclo.faseAtual" class="treina-muted">Fase: {{ ciclo.faseAtual.objetivo }}</small>
+        </article>
       </section>
 
       <figure class="treina-card progresso-grafico">

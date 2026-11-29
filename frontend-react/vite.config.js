@@ -1,5 +1,6 @@
 
 import { fileURLToPath } from 'node:url'
+import { env } from 'node:process'
 import react from '@vitejs/plugin-react'
 import { federation } from '@module-federation/vite'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
@@ -28,9 +29,9 @@ export default defineConfig({
     include: ['lucide-react'],
   },
   server: {
-    port: 5174,
+    port: Number(env.TREINAAI_VITE_PORT || 5174),
     strictPort: true,
-    origin: 'http://localhost:5174',
+    origin: env.TREINAAI_VITE_ORIGIN || 'http://localhost:5174',
     fs: {
       allow: [
         searchForWorkspaceRoot(projectRoot),

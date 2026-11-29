@@ -10,6 +10,12 @@ export const equipamentos = {
   colchonete: 'Colchonete',
   barra_fixa: 'Barra fixa',
   aparelhos: 'Aparelhos de academia',
+  barra: 'Barra olímpica',
+  anilhas: 'Anilhas',
+  banco: 'Banco de musculação',
+  polia: 'Polias e cabos',
+  cardio_maquina: 'Equipamento cardiovascular',
+  cadeira: 'Cadeira firme',
 } as const
 
 export class PerfilPatch {
@@ -39,7 +45,7 @@ export class PerfilPatch {
   nivel?: string | null
 
   @IsOptional()
-  @IsIn(['casa', 'academia', 'ambos'])
+  @IsIn(['casa', 'academia', 'ar_livre', 'ambos'])
   localTreino?: string | null
 
   @IsOptional()
@@ -55,7 +61,7 @@ export class PerfilPatch {
   @ValidateIf((_objeto, valor) => valor !== undefined)
   @IsArray()
   @ArrayUnique()
-  @ArrayMaxSize(5)
+  @ArrayMaxSize(11)
   @IsIn(Object.keys(equipamentos), { each: true })
   equipamentos?: string[]
 
